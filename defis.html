@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>mBot Mission — Défis vrai robot</title>
+<style>
+:root{--ink:#0f172a;--mut:#64748b;--line:#cbd5e1;--bg:#f1f5f9;--ok:#16a34a;--ev:#ffbf00;--act:#4c97ff;--mon:#9966ff;--det:#2bb3d6;--ctl:#ffab19;--op:#59c059;--var:#ff8c1a}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif;color:var(--ink);background:var(--bg)}
+header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:8px 14px;background:#1e293b;color:#fff}
+header h1{margin:0;font-size:21px}
+header a{color:#fff;text-decoration:none;background:#334155;border-radius:10px;padding:7px 12px;font-weight:700}
+.niv{display:flex;gap:4px;margin-left:auto;background:#334155;border-radius:12px;padding:3px}
+.niv button{border:0;border-radius:9px;padding:7px 14px;font:inherit;font-weight:800;background:transparent;color:#cbd5e1;cursor:pointer}
+.niv button.on{background:#fff;color:#1e293b}
+main{max-width:1150px;margin:0 auto;padding:16px}
+.intro{background:#fff;border-radius:16px;padding:14px 18px;margin-bottom:14px;border:1px solid var(--line)}
+.intro h2{margin:0 0 6px}
+.roles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px}
+.roles div{background:#f8fafc;border:1px solid var(--line);border-radius:12px;padding:9px 12px;font-size:15px}
+.roles b{display:block;font-size:16px}
+.defi{background:#fff;border-radius:16px;border:1px solid var(--line);margin-bottom:16px;overflow:hidden}
+.defi .tete{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.defi .tete h3{margin:0;font-size:20px}
+.etoiles{color:#f59e0b;font-size:18px;letter-spacing:2px}
+.tag{font-size:12px;font-weight:800;border-radius:99px;padding:3px 10px;background:#e0e7ff;color:#3730a3}
+.tag.bonus{background:#fef3c7;color:#92400e}
+.defi .corps{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:14px 16px}
+.defi .corps h4{margin:0 0 6px}
+.critere{background:#f0fdf4;border:1.5px solid #86efac;border-radius:12px;padding:8px 12px;font-weight:700;margin:8px 0}
+.astuce{background:#fffbeb;border:1.5px solid #fcd34d;border-radius:12px;padding:8px 12px;font-size:14.5px;margin:8px 0}
+.calc{background:#eff6ff;border:1.5px solid #93c5fd;border-radius:12px;padding:8px 12px;font-size:14.5px;margin:8px 0}
+.actions{display:flex;gap:8px;flex-wrap:wrap;padding:0 16px 14px}
+.btn{border:0;border-radius:12px;padding:10px 16px;font:inherit;font-weight:800;cursor:pointer;background:#e2e8f0;color:var(--ink)}
+.btn.p{background:#4f46e5;color:#fff}
+/* blocs mBlock */
+.prog{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+.ligne{display:flex;align-items:center;gap:8px}
+.num{width:22px;height:22px;border-radius:50%;background:#e2e8f0;color:#0f172a;font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center;flex:none}
+.num.vide{visibility:hidden}
+.b{display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap;color:#fff;font-weight:700;font-size:14px;padding:6px 11px;border-radius:6px;line-height:1.25}
+.b.ev{background:var(--ev);border-radius:14px 14px 6px 6px;color:#3b2a00}
+.b.act{background:var(--act)}.b.mon{background:var(--mon)}.b.det{background:var(--det)}.b.ctl{background:var(--ctl)}.b.var{background:var(--var)}
+.b.fin{background:var(--ctl);padding:3px 11px;font-size:12px;opacity:.85}
+.v{background:#fff;color:#0f172a;border-radius:99px;padding:1px 9px;font-weight:800;min-width:30px;text-align:center}
+.v.reg{outline:2px dashed #0f172a;outline-offset:1px}
+.cond{background:var(--det);border-radius:99px;padding:2px 9px;border:2px solid rgba(255,255,255,.6)}
+.cond.op{background:var(--op)}
+.approx{font-size:11px;opacity:.85}
+.leg{font-size:12.5px;color:var(--mut);margin-top:6px}
+.prof-sheet{background:#fff;border-radius:16px;border:2px solid #7c3aed;padding:14px 18px;margin-bottom:16px}
+.prof-sheet h2{color:#6d28d9;margin:0 0 6px}
+table{border-collapse:collapse;width:100%}
+td,th{border:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:top;font-size:14.5px}
+th{background:#f1f5f9}
+@media (max-width:860px){.defi .corps,.roles{grid-template-columns:1fr}}
+/* ===== Impression ===== */
+#impression{display:none}
+@page{size:A4;margin:9mm}
+@media print{
+  body{background:#fff}
+  header,main{display:none!important}
+  #impression{display:block}
+  .page{width:192mm;height:278mm;overflow:hidden;page-break-after:always;break-after:page;position:relative;font-size:11.5pt}
+  .page:last-child{page-break-after:auto;break-after:auto}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+.page h2{margin:0;font-size:17pt}
+.p-tete{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;border-bottom:2px solid #94a3b8;padding-bottom:4px;margin-bottom:5px}
+.p-tete .cote{font-size:10pt;color:#334155;text-align:right}
+.p-roles{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:4px 0}
+.p-roles div{border:1px solid #94a3b8;border-radius:6px;padding:3px 6px;font-size:9.5pt;height:12mm}
+.p-mission{background:#f1f5f9;border-radius:6px;padding:4px 8px;margin:3px 0;font-size:10.5pt}
+.p-grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.p-box{border:1px solid #94a3b8;border-radius:6px;padding:4px 6px}
+.p-box h4{margin:0 0 3px;font-size:10.5pt}
+.page .b{font-size:9.5pt;padding:3px 7px}
+.page .num{width:16px;height:16px;font-size:8.5pt}
+.page .ligne{gap:5px}
+.page table td,.page table th{font-size:9.5pt;padding:3px 5px;border-color:#94a3b8}
+.page .plan{width:100%;display:block}
+.p-small{font-size:9pt;color:#334155}
+.page.long .plan{max-height:84mm;width:auto;margin:0 auto}
+.page.long .p-grid2{grid-template-columns:1.35fr 1fr}
+.page.long .b{font-size:8.4pt;padding:2px 6px;gap:3px}
+.page.long .num{width:14px;height:14px;font-size:7.5pt}
+.page.long .ligne{gap:4px}
+.page.long .v{padding:0 6px;min-width:22px}
+</style>
+</head>
+<body>
+<header>
+  <h1>🤖 Défis vrai robot</h1>
+  <a href="./">← Retour au jeu mBot Mission</a>
+  <div class="niv" role="group" aria-label="Niveau"><button data-n="4" class="on">4e</button><button data-n="3">3e</button></div>
+</header>
+<main>
+  <section class="intro">
+    <h2>Du jeu au vrai mBot : 3 défis + 2 bonus</h2>
+    <p style="margin:0">Chaque équipe <b>imprime la fiche</b> de son défi (recto-verso A4). Au <b>recto</b>, le pilote dessine le parcours prévu et recopie les blocs dans mBlock 5. Au <b>verso</b>, le juge trace le trajet réel sur le 2e plan, mesure l'écart et valide. On modifie un réglage, on refait un essai : comme un mécanicien qui règle un moteur, petit à petit.</p>
+    <div class="roles">
+      <div><b>🧑‍💻 Pilote-programmeur</b>Dessine le parcours prévu, entre les blocs dans mBlock, téléverse.</div>
+      <div><b>🔧 Technicien</b>Robot allumé, piles, câble, position de départ ; aide le pilote.</div>
+      <div><b>⚖️ Juge</b>Mesure sur la graduation, trace le trajet réel, valide ou non. (Équipe de 4 : un juge adjoint chronomètre.)</div>
+    </div>
+    <p class="leg">Les rôles tournent à chaque défi. Les valeurs entourées de pointillés sont à <b>régler</b> sur ton robot : la vitesse change avec les piles et le sol. ≈ : libellé proche, vérifie-le dans ta version de mBlock 5.</p>
+  </section>
+  <div id="liste"></div>
+  <section class="prof-sheet" id="prof"></section>
+</main>
+<div id="impression"></div>
+<script>
+const $=s=>document.querySelector(s);
+let NIV=4;try{NIV=+localStorage.getItem('defisNiv')||4}catch(e){}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+/* ----- blocs : [type, texte] ; dans le texte : {v} valeur, {r} valeur à régler, {c} condition, {o} opérateur ; ind = indentation ----- */
+const V=(x,reg)=>`<span class="v${reg?' reg':''}">${esc(x)}</span>`;
+function blocHTML(bl){return bl.map(([t,txt,ind=0])=>{
+  const h=txt.replace(/\{r:([^}]*)\}/g,(_,x)=>V(x,1)).replace(/\{v:([^}]*)\}/g,(_,x)=>V(x)).replace(/\{c:([^}]*)\}/g,(_,x)=>`<span class="cond">${x}</span>`).replace(/\{o:([^}]*)\}/g,(_,x)=>`<span class="cond op">${x}</span>`).replace(/≈/g,'<span class="approx">≈</span>');
+  const numero=t!=='fin'&&t!=='sinon';return {t,h,ind,numero}})}
+function rendreProg(bl){let n=0;return '<div class="prog">'+blocHTML(bl).map(o=>{const num=o.numero?++n:'';
+  return `<div class="ligne" style="margin-left:${o.ind*18}px"><span class="num${num?'':' vide'}">${num}</span><span class="b ${o.t==='sinon'?'ctl':o.t}">${o.h}</span></div>`}).join('')+'</div>'}
+/* ----- les défis ----- */
+const DEB=['ev','Lorsque le mBot(mcore) démarre'];
+const DEFIS=[
+ {id:'d1',num:'1',titre:'La ligne droite de 50 cm',et:1,
+  mission:'Le robot part du 0 de la graduation et s\'arrête sur la marque 50 cm.',
+  critere:'Réussi si le robot s\'arrête entre 45 et 55 cm (écart ≤ 5 cm). Validé : 2 essais réussis sur 3.',
+  b4:[DEB,['act','avancer à {v:50} % de puissance pendant {r:2} secondes']],
+  b3:[DEB,['var','mettre {v:t_ligne} à {r:?}'],['act','avancer à {v:50} % de puissance pendant ( {v:t_ligne} ) secondes']],
+  astuce:'Essai 1 avec 2 secondes. Le robot va trop loin ? Diminue la durée. Pas assez loin ? Augmente-la. Change une seule valeur à la fois.',
+  calc:'<b>Étalonnage (3e)</b> : en 1 s à 50 %, le robot parcourt d = ____ cm. Sa vitesse v = d ÷ t = ____ cm/s. Durée pour 50 cm : t = 50 ÷ v = ____ s → valeur de t_ligne.',
+  regs:[['Durée « avancer » (s)','2']],mesure:'Point d\'arrivée lu sur la graduation (cm)',plan:'droite'},
+ {id:'d1p',num:'1+',titre:'La ligne droite lumineuse',et:2,variante:true,
+  mission:'Même ligne droite de 50 cm. LED rouge au départ, verte pendant qu\'il avance, rouge fixe à l\'arrivée.',
+  critere:'Réussi si l\'arrêt est entre 45 et 55 cm ET si les 3 couleurs s\'allument au bon moment. Validé : 2 essais sur 3.',
+  b4:[DEB,['mon','LED {v:tout} affiche la couleur {v:rouge}'],['ctl','attendre {v:1} secondes'],['mon','LED {v:tout} affiche la couleur {v:vert}'],['act','avancer à {v:50} % de puissance pendant {r:2} secondes'],['mon','LED {v:tout} affiche la couleur {v:rouge}']],
+  b3:[DEB,['var','mettre {v:t_ligne} à {r:?}'],['mon','LED {v:tout} affiche la couleur {v:rouge}'],['ctl','attendre {v:1} secondes'],['mon','LED {v:tout} affiche la couleur {v:vert}'],['act','avancer à {v:50} % de puissance pendant ( {v:t_ligne} ) secondes'],['mon','LED {v:tout} affiche la couleur {v:rouge}']],
+  astuce:'Reprends la durée trouvée au défi 1 : seule la lumière change. Le juge regarde les couleurs, le juge adjoint la graduation.',
+  calc:'<b>3e</b> : réutilise la valeur de t_ligne calculée au défi 1. Pourquoi la LED ne change-t-elle pas la distance parcourue ?',
+  regs:[['Durée « avancer » (s)','reprise du défi 1']],mesure:'Point d\'arrivée (cm) + couleurs vues (R / V / R)',plan:'droite'},
+ {id:'d2',num:'2',titre:'Le carré de 30 cm',et:3,
+  mission:'Le robot dessine un carré de 30 cm de côté et revient à son point de départ.',
+  critere:'Réussi si le robot revient à moins de 5 cm de sa croix de départ. Validé : 2 essais sur 3.',
+  b4:[DEB,['ctl','répéter {v:4} fois'],['act','avancer à {v:50} % de puissance pendant {r:1.2} secondes',1],['act','tourner à droite à {v:50} % de puissance pendant {r:0.6} secondes',1],['fin','fin du répéter']],
+  b3:[DEB,['var','mettre {v:t_cote} à {r:?}'],['var','mettre {v:t_quart} à {r:?}'],['ctl','répéter {v:4} fois'],['act','avancer à {v:50} % de puissance pendant ( {v:t_cote} ) secondes',1],['act','tourner à droite à {v:50} % de puissance pendant ( {v:t_quart} ) secondes',1],['fin','fin du répéter']],
+  astuce:'Règle d\'abord le virage SEUL : répéter 4 fois [tourner à droite]. Le robot doit faire un tour complet et regarder à nouveau devant lui. Ensuite seulement, règle les côtés. Un petit « attendre 0.3 s » après chaque bloc évite les glissades.',
+  calc:'<b>3e</b> : t_cote = 30 ÷ v (v trouvée au défi 1) = ____ s. Erreur de 5° par virage → combien de degrés d\'erreur après 4 virages ? ____',
+  regs:[['Durée d\'un côté (s)','1.2'],['Durée du quart de tour (s)','0.6']],mesure:'Distance entre la croix de départ et le point d\'arrivée (cm)',plan:'carre'},
+ {id:'d3',num:'3',titre:'La patrouille anti-obstacle',et:4,bonus:true,
+  mission:'Le robot explore la zone pour toujours. Devant un obstacle à moins de 15 cm : LED rouge, bip, il recule, tourne, puis repart en LED verte.',
+  critere:'Réussi si le robot patrouille 1 minute sans toucher d\'obstacle (3 obstacles posés dans la zone). Validé : 2 essais sur 3.',
+  b4:[DEB,['ctl','répéter indéfiniment ≈'],['ctl','si {c:distance mesurée par le capteur à ultrasons {v:port3} &lt; {r:15}} alors ≈',1],['mon','LED {v:tout} affiche la couleur {v:rouge}',2],['mon','jouer la note {v:C4} pendant {v:0.25} temps ≈',2],['act','reculer à {v:50} % de puissance pendant {r:0.5} secondes',2],['act','tourner à droite à {v:50} % de puissance pendant {r:0.6} secondes',2],['sinon','sinon',1],['mon','LED {v:tout} affiche la couleur {v:vert}',2],['act','avancer à {r:40} % de puissance ≈',2],['fin','fin du si',1],['fin','fin du répéter']],
+  b3:[DEB,['ctl','répéter indéfiniment ≈'],['ctl','si {c:distance mesurée par le capteur à ultrasons {v:port3} &lt; {r:15}} alors ≈',1],['mon','LED {v:tout} affiche la couleur {v:rouge}',2],['mon','jouer la note {v:C4} pendant {v:0.25} temps ≈',2],['act','reculer à {v:50} % de puissance pendant {r:0.5} secondes',2],['ctl','si {o:nombre aléatoire entre 1 et 2 = 1} alors ≈',2],['act','tourner à droite à {v:50} % de puissance pendant {r:0.6} secondes',3],['sinon','sinon',2],['act','tourner à gauche à {v:50} % de puissance pendant {r:0.6} secondes',3],['fin','fin du si',2],['sinon','sinon',1],['mon','LED {v:tout} affiche la couleur {v:vert}',2],['act','avancer à {r:40} % de puissance ≈',2],['fin','fin du si',1],['fin','fin du répéter']],
+  astuce:'Avant tout, teste le capteur : mode En direct, affiche la distance et approche ta main. Si le robot touche quand même : augmente le seuil (15 → 20 cm) ou baisse la vitesse.',
+  calc:'<b>3e</b> : le hasard (gauche ou droite) évite que le robot reste coincé dans un coin. À 40 %, combien de cm parcourt-il pendant que le capteur réagit ? Le seuil de 15 cm suffit-il ?',
+  regs:[['Seuil de distance (cm)','15'],['Durée du recul (s)','0.5'],['Puissance en patrouille (%)','40']],mesure:'Nombre de chocs en 1 minute / obstacles évités',plan:'zone'},
+ {id:'d4',num:'4',titre:'Le suiveur de ligne noire',et:5,bonus:true,
+  mission:'Le robot suit une piste en ruban noir sur fond clair, d\'un bout à l\'autre, sans la perdre.',
+  critere:'Réussi si le robot va du départ à l\'arrivée de la piste sans la perdre plus de 2 secondes. Validé : 2 essais sur 3.',
+  b4:[DEB,['ctl','répéter indéfiniment ≈'],['ctl','si {c:état du suiveur de ligne {v:port2} = {v:0}} alors ≈',1],['act','avancer à {r:35} % de puissance ≈',2],['sinon','sinon',1],['ctl','si {c:état du suiveur de ligne {v:port2} = {v:1}} alors ≈',2],['act','tourner à gauche à {r:35} % de puissance ≈',3],['sinon','sinon',2],['ctl','si {c:état du suiveur de ligne {v:port2} = {v:2}} alors ≈',3],['act','tourner à droite à {r:35} % de puissance ≈',4],['sinon','sinon',3],['act','reculer à {r:30} % de puissance ≈',4],['fin','fin des si',1],['fin','fin du répéter']],
+  b3:null,
+  astuce:'0 = les 2 yeux sur le noir → tout droit. 1 = seul l\'œil gauche sur le noir → tourner à gauche. 2 = seul l\'œil droit → tourner à droite. 3 = ligne perdue. Mode Téléverser obligatoire (En direct est trop lent). Vitesse lente.',
+  calc:'<b>3e</b> : pourquoi le robot zigzague-t-il ? Essaie 25 %, 35 %, 50 % et note ce qui change. Quel est le meilleur compromis vitesse / précision ?',
+  regs:[['Puissance tout droit (%)','35'],['Puissance en virage (%)','35']],mesure:'Point où le robot perd la ligne (ou « arrivée »)',plan:'piste'}];
+
+/* ----- plans (SVG) : zone 100 cm × 60 cm, carreaux de 5 cm ----- */
+function plan(def,face){const W=100,H=60,s=6.2,ox=34,oy=14,X=c=>ox+c*s,Y=c=>oy+c*s;
+  let g='';for(let i=0;i<=W;i+=5)g+=`<line x1="${X(i)}" y1="${Y(0)}" x2="${X(i)}" y2="${Y(H)}" stroke="${i%10?'#e2e8f0':'#cbd5e1'}" stroke-width="${i%10?0.6:1}"/>`;
+  for(let j=0;j<=H;j+=5)g+=`<line x1="${X(0)}" y1="${Y(j)}" x2="${X(W)}" y2="${Y(j)}" stroke="${j%10?'#e2e8f0':'#cbd5e1'}" stroke-width="${j%10?0.6:1}"/>`;
+  for(let i=0;i<=W;i+=10)g+=`<text x="${X(i)}" y="${Y(H)+12}" font-size="9" text-anchor="middle" fill="#475569">${i}</text>`;
+  for(let j=0;j<=H;j+=10)g+=`<text x="${X(0)-5}" y="${Y(j)+3}" font-size="9" text-anchor="end" fill="#475569">${j}</text>`;
+  g+=`<text x="${X(W)}" y="${Y(H)+24}" font-size="9" text-anchor="end" fill="#475569">cm — 1 carreau = 5 cm</text>`;
+  const robot=(cx,cy,dir)=>{const r=dir==='d'?0:dir==='b'?90:0;return `<g transform="translate(${X(cx)},${Y(cy)}) rotate(${r})"><rect x="-${s*1.6}" y="-${s*1.3}" width="${s*3.2}" height="${s*2.6}" rx="3" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/><path d="M${s*0.4},-${s*0.7} L${s*1.4},0 L${s*0.4},${s*0.7}" fill="none" stroke="#1d4ed8" stroke-width="1.8"/></g>`};
+  const croix=(cx,cy)=>`<path d="M${X(cx)-6},${Y(cy)-6} L${X(cx)+6},${Y(cy)+6} M${X(cx)+6},${Y(cy)-6} L${X(cx)-6},${Y(cy)+6}" stroke="#0f172a" stroke-width="2"/>`;
+  let d='';
+  if(def.plan==='droite'){const y=30,x0=10;
+    d+=`<line x1="${X(x0)}" y1="${Y(y)+16}" x2="${X(x0+60)}" y2="${Y(y)+16}" stroke="#475569" stroke-width="1.2"/>`;
+    for(let k=0;k<=60;k+=5)d+=`<line x1="${X(x0+k)}" y1="${Y(y)+(k%10?12:9)}" x2="${X(x0+k)}" y2="${Y(y)+20}" stroke="#475569"/>`+(k%10?'':`<text x="${X(x0+k)}" y="${Y(y)+31}" font-size="8.5" text-anchor="middle" fill="#334155">${k}</text>`);
+    d+=`<text x="${X(x0)}" y="${Y(y)+42}" font-size="8.5" fill="#334155">graduation au sol (cm)</text>`;
+    if(face==='verso'){d+=`<rect x="${X(x0+45)}" y="${Y(y-8)}" width="${10*s}" height="${16*s}" fill="#e5e7eb" stroke="#64748b" stroke-dasharray="4 3"/><line x1="${X(x0+50)}" y1="${Y(y-8)}" x2="${X(x0+50)}" y2="${Y(y+8)}" stroke="#64748b" stroke-width="1.5"/><text x="${X(x0+50)}" y="${Y(y-9)}" font-size="9" text-anchor="middle" fill="#334155">zone réussie 45–55 cm</text>`}
+    d+=robot(x0,y,'d')}
+  if(def.plan==='carre'){const x0=30,y0=12,c=30;
+    if(face==='verso')d+=`<rect x="${X(x0)}" y="${Y(y0)}" width="${c*s}" height="${c*s}" fill="none" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="6 4"/><circle cx="${X(x0)}" cy="${Y(y0)}" r="${5*s}" fill="#e5e7eb" fill-opacity=".7" stroke="#64748b" stroke-dasharray="4 3"/><text x="${X(x0)}" y="${Y(y0)-33}" font-size="9" text-anchor="middle" fill="#334155">zone réussie : 5 cm autour de la croix</text><text x="${X(x0+c/2)}" y="${Y(y0+c/2)}" font-size="9" text-anchor="middle" fill="#94a3b8">carré idéal 30 cm</text>`;
+    d+=croix(x0,y0)+robot(x0,y0,'d')}
+  if(def.plan==='zone'){d+=`<rect x="${X(2)}" y="${Y(2)}" width="${96*s}" height="${56*s}" fill="none" stroke="#64748b" stroke-width="2" stroke-dasharray="8 4"/><text x="${X(50)}" y="${Y(2)-3}" font-size="9" text-anchor="middle" fill="#334155">limite de la zone de patrouille (à adapter)</text>`+croix(12,30)+robot(12,30,'d');
+    if(face==='verso')d+=`<text x="${X(50)}" y="${Y(57)}" font-size="9" text-anchor="middle" fill="#64748b">Dessine les 3 obstacles (□), le trajet observé, et marque chaque choc d'un ✱</text>`}
+  if(def.plan==='piste'){d+=croix(10,30)+robot(10,30,'d')+`<text x="${X(50)}" y="${Y(57)}" font-size="9" text-anchor="middle" fill="#64748b">${face==='recto'?'Dessine la piste en ruban noir (largeur ≈ 2 cm) et la case arrivée':'Repasse la piste, puis marque d\'un ✱ l\'endroit où le robot perd la ligne'}</text>`}
+  return `<svg class="plan" viewBox="0 0 ${ox+W*s+10} ${oy+H*s+30}" xmlns="http://www.w3.org/2000/svg">${g}${d}</svg>`}
+
+/* ----- écran ----- */
+function blocsDe(d){return NIV===3&&d.b3?d.b3:d.b4}
+function rendre(){
+  $('#liste').innerHTML=DEFIS.map(d=>`<article class="defi" id="${d.id}">
+    <div class="tete"><h3>Défi ${d.num} — ${d.titre}</h3><span class="etoiles">${'★'.repeat(d.et)}</span>${d.bonus?'<span class="tag bonus">Bonus en autonomie</span>':d.variante?'<span class="tag">Variante</span>':'<span class="tag">En classe</span>'}</div>
+    <div class="corps">
+      <div><h4>Mission</h4><p style="margin:0">${d.mission}</p><div class="critere">🎯 ${d.critere}</div><div class="astuce">🔧 <b>Astuce du technicien :</b> ${d.astuce}</div>${NIV===3?`<div class="calc">${d.calc}</div>`:''}</div>
+      <div><h4>Blocs à recopier dans mBlock 5 (${NIV}e)</h4>${rendreProg(blocsDe(d))}<p class="leg">Numéros = ordre des blocs à poser. Valeurs en pointillés = à régler.${NIV===3&&!d.b3?' Pas de version 3e spécifique : même programme, questions en plus.':''}</p></div>
+    </div>
+    <div class="actions"><button class="btn p" onclick="imprimer('${d.id}')">🖨 Imprimer la fiche (recto-verso)</button></div>
+  </article>`).join('');
+  $('#prof').innerHTML=profHTML()+'<div class="actions" style="padding:10px 0 0"><button class="btn p" onclick="imprimer(\'prof\')">🖨 Imprimer la fiche professeur</button><button class="btn" onclick="imprimer(\'tout\')">🖨 Imprimer toutes les fiches élèves</button></div>';
+  document.querySelectorAll('.niv button').forEach(b=>b.classList.toggle('on',+b.dataset.n===NIV));
+}
+document.querySelectorAll('.niv button').forEach(b=>b.onclick=()=>{NIV=+b.dataset.n;try{localStorage.setItem('defisNiv',NIV)}catch(e){}rendre()});
+
+/* ----- fiches imprimables ----- */
+function regTable(d){return `<table><tr><th>Réglage</th><th>Départ</th><th>Essai 1</th><th>Essai 2</th><th>Essai 3</th><th>Essai 4</th></tr>${d.regs.map(([n,v])=>`<tr><td>${n}</td><td>${NIV===3&&['d1','d2'].includes(d.id)&&/^Durée/.test(n)&&/^[\d.]+$/.test(v)?'calcul : ___':v}</td><td></td><td></td><td></td><td></td></tr>`).join('')}</table>`}
+function rolesHTML(){return `<div class="p-roles"><div>🧑‍💻 Pilote-programmeur :</div><div>🔧 Technicien :</div><div>⚖️ Juge :</div><div>Juge adjoint (équipe de 4) :</div></div>`}
+function teteHTML(d,face){return `<div class="p-tete"><div><h2>Défi ${d.num} — ${d.titre} <span class="etoiles" style="font-size:12pt">${'★'.repeat(d.et)}</span></h2><div class="p-small">${face==='recto'?'RECTO — pour le pilote : je prévois et je programme':'VERSO — pour le juge : j\'observe, je mesure, je valide'} · niveau ${NIV}e</div></div><div class="cote">Classe : ________<br>Date : ________<br>Robot n° : ____</div></div>`}
+function ficheHTML(d){
+  const long=blocsDe(d).length>8;
+  const recto=`<div class="page${long?' long':''}">${teteHTML(d,'recto')}${rolesHTML()}
+    <div class="p-mission"><b>Mission :</b> ${d.mission}<br><b>🎯 Critère :</b> ${d.critere}</div>
+    <div class="p-box"><h4>① Je dessine le parcours prévu (départ = robot bleu)</h4>${plan(d,'recto')}</div>
+    <div class="p-grid2" style="margin-top:5px">
+      <div class="p-box"><h4>② Les blocs à entrer dans mBlock 5</h4>${rendreProg(blocsDe(d))}<div class="p-small" style="margin-top:3px">Valeurs en pointillés = à régler · ≈ libellé proche</div></div>
+      <div class="p-box"><h4>③ Mes réglages, essai après essai</h4>${regTable(d)}<div class="p-small" style="margin-top:4px">🔧 ${d.astuce}</div>${NIV===3?`<div class="p-small" style="margin-top:4px;border-top:1px dashed #94a3b8;padding-top:3px">${d.calc}</div>`:''}</div>
+    </div></div>`;
+  const verso=`<div class="page">${teteHTML(d,'verso')}
+    <div class="p-box"><h4>④ Le juge trace le trajet RÉEL (une couleur par essai : essai 1 = bleu, 2 = vert, 3 = rouge)</h4>${plan(d,'verso')}</div>
+    <div class="p-box" style="margin-top:5px"><h4>⑤ Les essais</h4><table><tr><th style="width:9%">Essai</th><th style="width:25%">${d.mesure}</th><th style="width:12%">Écart (cm)</th><th style="width:12%">Réussi ?</th><th>Ce que l'équipe modifie avant l'essai suivant</th></tr>${[1,2,3,4,5].map(i=>`<tr style="height:9mm"><td>${i}</td><td></td><td></td><td>□ oui □ non</td><td></td></tr>`).join('')}</table></div>
+    <div class="p-grid2" style="margin-top:5px">
+      <div class="p-box"><h4>⑥ Ce qu'on observe → ce qu'on corrige</h4><div class="p-small">Trop loin / pas assez → durée d'avancer · Tourne trop / pas assez → durée du virage · Dérive d'un côté → piles, roue, sol · Oublie une action → comparer avec les blocs numérotés · Touche l'obstacle → seuil plus grand ou vitesse plus lente</div></div>
+      <div class="p-box"><h4>⑦ Validation</h4><div style="font-size:10.5pt">□ VALIDÉ : 2 essais réussis sur 3 &nbsp; □ À reprendre</div><div class="p-small" style="margin-top:6px">Signature du juge : ____________ &nbsp; Visa du professeur : ____________</div><div class="p-small" style="margin-top:6px">Ce que nous avons appris (1 phrase) : ______________________________________________</div></div>
+    </div></div>`;
+  return recto+verso}
+function profHTML(){return `<h2>👩‍🏫 Fiche professeur — séance « Défis vrai robot »</h2>
+  <table>
+  <tr><th style="width:22%">Matériel au sol</th><td>Ruban de masquage gradué tous les 5 cm de 0 à 60 cm (défi 1) · croix de départ + carré de 30 cm tracé en pointillés (défi 2) · zone ≈ 1 m × 0,6 m avec 3 obstacles (boîtes, livres debout) (défi 3) · piste en ruban noir de 2 cm sur fond clair, virages doux (défi 4). Piles chargées. 1 mètre ruban par poste.</td></tr>
+  <tr><th>Organisation (55 min)</th><td>Équipes de 3–4, 2 équipes par robot (3 à 5 robots). Pendant qu'une équipe teste au sol, l'autre dessine son parcours et recopie les blocs dans mBlock sans robot. 5 min lancement · 40 min défis (rotation au banc, 5 min max par passage) · 10 min bilan : une équipe présente son meilleur réglage.</td></tr>
+  <tr><th>Rôles</th><td>Pilote-programmeur, technicien, juge (+ juge adjoint à 4). Rotation des rôles à chaque nouveau défi : chacun a programmé, réglé et jugé au moins une fois.</td></tr>
+  <tr><th>Progression</th><td>Défi 1 (séquence, réglage d'un paramètre) → 1+ (actions dans l'ordre) → 2 (boucle, calibrage du 90°) → bonus 3 (boucle infinie, condition, capteur) → bonus 4 (conditions imbriquées, suiveur de ligne). Critère commun : écart ≤ 5 cm, 2 essais réussis sur 3.</td></tr>
+  <tr><th>Différenciation</th><td><b>4e</b> : réglage par essais successifs (une seule valeur à la fois). <b>3e</b> : étalonnage v = d ÷ t, variables t_ligne / t_cote / t_quart, hasard dans la patrouille, analyse vitesse / précision.</td></tr>
+  <tr><th>Points de vigilance</th><td>Téléverser efface le programme d'usine (le remettre en fin de séance : Paramètres → mettre à jour le micrologiciel → firmware d'usine, 3 bips) · suiveur de ligne en mode Téléverser uniquement · le 90° varie avec les piles et le sol : faire tester « répéter 4 × tourner » avant le carré · pas de robot sur une table (chute).</td></tr>
+  <tr><th>Évaluation</th><td>Fiche verso signée (validé / à reprendre) · qualité de la démarche : nombre d'essais, une modification à la fois, phrase « ce que nous avons appris » · oral du bilan avec les mots de la chaîne d'information (capteur → carte → moteurs).</td></tr>
+  <tr><th>Libellés ≈</th><td>Les blocs marqués ≈ (répéter indéfiniment, si… alors, capteurs, avancer sans durée, jouer la note) ont un libellé proche : vérifier dans la version installée de mBlock 5.</td></tr>
+  </table>`}
+function imprimer(q){const z=$('#impression');
+  if(q==='prof')z.innerHTML=`<div class="page" style="height:auto">${profHTML()}</div>`;
+  else if(q==='tout')z.innerHTML=DEFIS.map(ficheHTML).join('');
+  else z.innerHTML=ficheHTML(DEFIS.find(d=>d.id===q));
+  setTimeout(()=>{try{window.print()}catch(e){}},60)}
+rendre();
+</script>
+</body>
+</html>
