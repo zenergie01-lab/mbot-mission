@@ -1,0 +1,235 @@
+/* Parcours : 3 jeux × 6 étapes (2 étapes par séance).
+   Syntaxe des blocs : {param} = valeur modifiable ; ((x)) = valeur ; [[x]] = bloc rond ;
+   «x» = condition (dans une autre) ; <<x>> = condition hexagonale. */
+const E = (t) => ({ c: 'event', t });
+const M = (t) => ({ c: 'motion', t });
+const L = (t) => ({ c: 'looks', t });
+const S = (t) => ({ c: 'sound', t });
+const V = (t) => ({ c: 'var', t });
+const C = (t, inner, t2, inner2) => ({ c: 'control', t, in: inner, t2, in2: inner2 });
+const K = (t) => ({ c: 'control', t });
+
+const chrono = (sprite) => ({
+  titre: 'Le chrono et la fin de partie', seance: 3, lutin: 'Scène',
+  but: 'Le temps démarre à 30 et descend de 1 chaque seconde. À 0, la partie s\'arrête et le score s\'affiche.',
+  params: { duree: [5, 120, 'secondes de jeu'] },
+  props: [
+    { ok: true, patch: { chrono: 'ok' }, blocks: [E('quand 🏁 est cliqué'), V('mettre [[temps]] à {duree}'),
+      C('répéter jusqu\'à <<[[temps]] = ((0))>>', [K('attendre ((1)) seconde'), V('ajouter ((-1)) à [[temps]]')]), E('envoyer [[fin]] et attendre')] },
+    { patch: { chrono: 'never' }, blocks: [E('quand 🏁 est cliqué'), V('mettre [[temps]] à ((30))'),
+      C('répéter jusqu\'à <<[[temps]] = ((0))>>', [K('attendre ((1)) seconde')]), E('envoyer [[fin]] et attendre')],
+      pourquoi: 'Le temps reste bloqué à 30 : il manque « ajouter -1 à temps ». La boucle ne s\'arrête jamais, la partie non plus !' },
+    { patch: { chrono: 'instant' }, blocks: [E('quand 🏁 est cliqué'), V('mettre [[temps]] à ((30))'),
+      C('répéter ((30)) fois', [V('ajouter ((-1)) à [[temps]]')]), E('envoyer [[fin]] et attendre')],
+      pourquoi: 'Sans « attendre 1 seconde », l\'ordinateur compte de 30 à 0 en un éclair : la partie est finie avant d\'avoir commencé !' },
+  ],
+});
+
+const GAMES = {
+  plage: {
+    nom: 'Opération Plage propre', emoji: '🏖️', couleur: '#1e88e5',
+    pitch: 'Attrape les déchets sur la plage avec ton épuisette… mais ne touche pas aux bébés tortues !',
+    controles: 'Souris : clique sur les déchets',
+    base: { epuisette: 'none', dechet: 'none', attente: 1, clicDechet: 'none', pointsDechet: 1, tortue: 'none', vitesseTortue: 3, clicTortue: 'none', pointsTortue: -2, chrono: 'none', duree: 30 },
+    steps: [
+      { titre: 'L\'épuisette suit la souris', seance: 1, lutin: 'Epuisette',
+        but: 'Quand tu bouges la souris, l\'épuisette la suit partout, tout le temps.',
+        props: [
+          { ok: true, patch: { epuisette: 'follow' }, blocks: [E('quand 🏁 est cliqué'), L('aller à l\'arrière-plan'), C('répéter indéfiniment', [M('aller à [[pointeur de souris]]')])] },
+          { patch: { epuisette: 'once' }, blocks: [E('quand 🏁 est cliqué'), L('aller à l\'arrière-plan'), M('aller à [[pointeur de souris]]')],
+            pourquoi: 'L\'épuisette va une seule fois vers la souris, puis ne bouge plus : il manque la boucle « répéter indéfiniment ».' },
+          { patch: { epuisette: 'center' }, blocks: [E('quand 🏁 est cliqué'), L('aller à l\'arrière-plan'), C('répéter indéfiniment', [M('aller à x: ((0)) y: ((0))')])],
+            pourquoi: 'L\'épuisette reste au centre : « aller à x:0 y:0 » l\'envoie toujours au même endroit, pas vers la souris.' },
+        ] },
+      { titre: 'Le déchet apparaît au hasard', seance: 1, lutin: 'Dechet',
+        but: 'Un déchet (sac, canette ou bouteille) change de place au hasard toutes les secondes.',
+        params: { attente: [0.2, 5, 'secondes entre deux sauts'] },
+        props: [
+          { ok: true, patch: { dechet: 'random' }, blocks: [E('quand 🏁 est cliqué'), C('répéter indéfiniment', [
+            L('basculer sur le costume [[aléatoire ((1)) à ((3))]]'),
+            M('aller à x: [[aléatoire ((-200)) à ((200))]] y: [[aléatoire ((-150)) à ((40))]]'),
+            K('attendre {attente} seconde')])] },
+          { patch: { dechet: 'random', attente: 0 }, blocks: [E('quand 🏁 est cliqué'), C('répéter indéfiniment', [
+            L('basculer sur le costume [[aléatoire ((1)) à ((3))]]'),
+            M('aller à x: [[aléatoire ((-200)) à ((200))]] y: [[aléatoire ((-150)) à ((40))]]')])],
+            pourquoi: 'Sans « attendre », le déchet saute à chaque image (30 fois par seconde) : impossible de l\'attraper !' },
+          { patch: { dechet: 'mouse' }, blocks: [E('quand 🏁 est cliqué'), C('répéter indéfiniment', [
+            L('basculer sur le costume [[aléatoire ((1)) à ((3))]]'), M('aller à [[pointeur de souris]]'), K('attendre ((1)) seconde')])],
+            pourquoi: 'Le déchet suit la souris au lieu d\'apparaître au hasard : c\'est « aller à pointeur de souris » au lieu de « aller à x: aléatoire ».' },
+        ] },
+      { titre: 'Cliquer sur un déchet = +1 point', seance: 2, lutin: 'Dechet',
+        but: 'Chaque clic sur un déchet ajoute 1 au score, fait « pop », et le déchet part ailleurs.',
+        params: { pointsDechet: [1, 10, 'points par déchet'] },
+        props: [
+          { ok: true, patch: { clicDechet: 'ok' }, blocks: [E('quand ce lutin est cliqué'), V('ajouter {pointsDechet} à [[score]]'), S('jouer le son [[pop]]'),
+            M('aller à x: [[aléatoire ((-200)) à ((200))]] y: [[aléatoire ((-150)) à ((40))]]')] },
+          { patch: { clicDechet: 'set' }, blocks: [E('quand ce lutin est cliqué'), V('mettre [[score]] à ((1))'), S('jouer le son [[pop]]'),
+            M('aller à x: [[aléatoire ((-200)) à ((200))]] y: [[aléatoire ((-150)) à ((40))]]')],
+            pourquoi: 'Le score reste bloqué à 1 : « mettre à 1 » remplace la valeur, alors que « ajouter 1 » l\'augmente.' },
+          { patch: { clicDechet: 'noMove' }, blocks: [E('quand ce lutin est cliqué'), V('ajouter ((1)) à [[score]]'), S('jouer le son [[pop]]')],
+            pourquoi: 'Le déchet ne change pas de place quand on l\'attrape : on peut cliquer 50 fois au même endroit. Il manque le « aller à x: aléatoire ».' },
+        ] },
+      { titre: 'La tortue traverse la plage', seance: 2, lutin: 'Tortue',
+        but: 'La tortue avance vers la droite. Arrivée au bord, elle repart de la gauche.',
+        params: { vitesseTortue: [1, 15, 'pas par image'] },
+        props: [
+          { ok: true, patch: { tortue: 'ok' }, blocks: [E('quand 🏁 est cliqué'), M('aller à x: ((-230)) y: [[aléatoire ((-150)) à ((-60))]]'), C('répéter indéfiniment', [
+            M('ajouter {vitesseTortue} à x'), C('si <<[[abscisse x]] > ((230))>> alors', [M('aller à x: ((-230)) y: [[aléatoire ((-150)) à ((-60))]]')])])] },
+          { patch: { tortue: 'noIf' }, blocks: [E('quand 🏁 est cliqué'), M('aller à x: ((-230)) y: [[aléatoire ((-150)) à ((-60))]]'), C('répéter indéfiniment', [M('ajouter ((3)) à x')])],
+            pourquoi: 'La tortue reste coincée au bord droit : il manque le test « si abscisse x > 230 alors » qui la renvoie à gauche.' },
+          { patch: { tortue: 'up' }, blocks: [E('quand 🏁 est cliqué'), M('aller à x: ((-230)) y: [[aléatoire ((-150)) à ((-60))]]'), C('répéter indéfiniment', [
+            M('ajouter ((3)) à y'), C('si <<[[abscisse x]] > ((230))>> alors', [M('aller à x: ((-230)) y: [[aléatoire ((-150)) à ((-60))]]')])])],
+            pourquoi: 'La tortue monte vers le ciel ! « ajouter à y » fait monter, « ajouter à x » fait aller à droite.' },
+        ] },
+      { titre: 'Cliquer sur une tortue = −2 points', seance: 2, lutin: 'Tortue',
+        but: 'Si on clique sur une tortue, on perd 2 points et elle dit « Aïe ! Pas moi ! ».',
+        params: { pointsTortue: [-10, -1, 'points (négatif !)'] },
+        props: [
+          { ok: true, patch: { clicTortue: 'ok' }, blocks: [E('quand ce lutin est cliqué'), V('ajouter {pointsTortue} à [[score]]'), S('jouer le son [[oups]]'), L('dire ((Aïe ! Pas moi !)) pendant ((0.5)) secondes')] },
+          { patch: { clicTortue: 'plus' }, blocks: [E('quand ce lutin est cliqué'), V('ajouter ((2)) à [[score]]'), S('jouer le son [[pop]]')],
+            pourquoi: 'Cliquer sur la tortue fait GAGNER des points ! Il faut ajouter -2 (un nombre négatif) pour en perdre.' },
+          { patch: { clicTortue: 'reset' }, blocks: [E('quand ce lutin est cliqué'), V('mettre [[score]] à ((0))'), S('jouer le son [[oups]]')],
+            pourquoi: 'Le score retombe à 0 d\'un coup : c\'est trop sévère. « mettre à 0 » efface tout, « ajouter -2 » enlève seulement 2.' },
+        ] },
+      chrono('Scène'),
+    ],
+  },
+
+  carnaval: {
+    nom: 'Tambouyé du Carnaval', emoji: '🥁', couleur: '#8e24aa',
+    pitch: 'Tape en rythme : clique sur les notes quand elles passent dans la zone dorée !',
+    controles: 'Souris : clique sur les notes et les instruments',
+    base: { son: 'none', rebond: 'none', tailleRebond: 125, notes: 'none', vitesseNotes: -4, clicNote: 'none', zoneBas: -115, zoneHaut: -55, toucheNote: 'none', chrono: 'none', duree: 30 },
+    steps: [
+      { titre: 'Cliquer sur un instrument le fait sonner', seance: 1, lutin: 'Tambour (et les 2 autres)',
+        but: 'Quand on clique sur le tambour, la grosse caisse ou le chacha, il joue son son.',
+        props: [
+          { ok: true, patch: { son: 'click' }, blocks: [E('quand ce lutin est cliqué'), S('jouer le son [[tambour]]')] },
+          { patch: { son: 'flag' }, blocks: [E('quand 🏁 est cliqué'), S('jouer le son [[tambour]]')],
+            pourquoi: 'Les instruments sonnent une seule fois au démarrage, puis plus rien quand on clique : le bon déclencheur est « quand ce lutin est cliqué ».' },
+          { patch: { son: 'space' }, blocks: [E('quand la touche [[espace]] est pressée'), S('jouer le son [[tambour]]')],
+            pourquoi: 'Le clic ne fait rien ! Ici, c\'est la barre d\'espace qui joue le tambour. Ce n\'est pas l\'événement demandé.' },
+        ] },
+      { titre: 'L\'instrument rebondit', seance: 1, lutin: 'Tambour (et les 2 autres)',
+        but: 'Quand il sonne, l\'instrument grossit un très court instant puis revient à sa taille normale.',
+        params: { tailleRebond: [105, 200, '% pendant le rebond'] },
+        props: [
+          { ok: true, patch: { rebond: 'ok' }, blocks: [E('quand ce lutin est cliqué'), S('jouer le son [[tambour]]'), L('mettre la taille à {tailleRebond} %'), K('attendre ((0.1)) seconde'), L('mettre la taille à ((100)) %')] },
+          { patch: { rebond: 'stay' }, blocks: [E('quand ce lutin est cliqué'), S('jouer le son [[tambour]]'), L('mettre la taille à ((125)) %')],
+            pourquoi: 'L\'instrument grossit et reste gros pour toujours : il manque le retour à 100 %.' },
+          { patch: { rebond: 'none' }, blocks: [E('quand ce lutin est cliqué'), S('jouer le son [[tambour]]'), L('mettre la taille à ((125)) %'), L('mettre la taille à ((100)) %')],
+            pourquoi: 'On ne voit aucun rebond : sans « attendre 0.1 », l\'instrument grossit et rapetisse si vite que l\'œil ne voit rien.' },
+        ] },
+      { titre: 'Les notes tombent', seance: 2, lutin: 'Note1 (et Note2, Note3)',
+        but: 'Une note apparaît en haut, descend jusqu\'en bas, disparaît, puis recommence.',
+        params: { vitesseNotes: [-15, -1, 'pas par image (négatif = descend)'] },
+        props: [
+          { ok: true, patch: { notes: 'ok' }, blocks: [E('quand 🏁 est cliqué'), L('cacher'), C('répéter indéfiniment', [
+            K('attendre [[aléatoire ((1)) à ((4))]] × ((0.5))'), M('aller à x: ((-150)) y: ((170))'), L('montrer'),
+            C('répéter jusqu\'à <<[[ordonnée y]] < ((-125))>>', [M('ajouter {vitesseNotes} à y')]), L('cacher')])] },
+          { patch: { notes: 'once' }, blocks: [E('quand 🏁 est cliqué'), M('aller à x: ((-150)) y: ((170))'), L('montrer'), M('ajouter ((-4)) à y')],
+            pourquoi: 'Les notes descendent de 4 pas une seule fois puis restent en haut : il manque les boucles.' },
+          { patch: { notes: 'up' }, blocks: [E('quand 🏁 est cliqué'), M('aller à x: ((-150)) y: ((170))'), L('montrer'),
+            C('répéter jusqu\'à <<[[ordonnée y]] < ((-125))>>', [M('ajouter ((4)) à y')])],
+            pourquoi: 'Les notes restent collées en haut : « ajouter 4 à y » fait MONTER. Pour descendre il faut un nombre négatif (-4).' },
+        ] },
+      { titre: 'Cliquer au bon moment (zone dorée)', seance: 2, lutin: 'Note1 (et Note2, Note3)',
+        but: 'Clic sur une note DANS la zone dorée : +1. Clic trop tôt ou trop tard : −1.',
+        params: { zoneBas: [-180, -60, 'bas de la zone (y)'], zoneHaut: [-110, 0, 'haut de la zone (y)'] },
+        props: [
+          { ok: true, patch: { clicNote: 'and' }, blocks: [E('quand ce lutin est cliqué'),
+            C('si <<«[[ordonnée y]] > {zoneBas}» et «[[ordonnée y]] < {zoneHaut}»>> alors', [V('ajouter ((1)) à [[score]]')], 'sinon', [V('ajouter ((-1)) à [[score]]')])] },
+          { patch: { clicNote: 'or' }, blocks: [E('quand ce lutin est cliqué'),
+            C('si <<«[[ordonnée y]] > ((-115))» ou «[[ordonnée y]] < ((-55))»>> alors', [V('ajouter ((1)) à [[score]]')], 'sinon', [V('ajouter ((-1)) à [[score]]')])],
+            pourquoi: 'Chaque clic rapporte un point, même en haut de l\'écran ! Avec « ou », il suffit qu\'UNE condition soit vraie. Il faut « et » : les DEUX à la fois.' },
+          { patch: { clicNote: 'gt' }, blocks: [E('quand ce lutin est cliqué'),
+            C('si <<[[ordonnée y]] > ((-115))>> alors', [V('ajouter ((1)) à [[score]]')], 'sinon', [V('ajouter ((-1)) à [[score]]')])],
+            pourquoi: 'Cliquer trop tôt (en haut) rapporte aussi un point : il manque la limite haute de la zone (y < -55).' },
+        ] },
+      { titre: 'La note fait sonner son instrument', seance: 3, lutin: 'Note1 (et Note2, Note3)',
+        but: 'Quand la note est réussie, SON instrument sonne et rebondit, et la note disparaît.',
+        props: [
+          { ok: true, patch: { toucheNote: 'ok' }, blocks: [E('quand ce lutin est cliqué'), C('si <<la note est dans la zone>> alors', [
+            V('ajouter ((1)) à [[score]]'), E('envoyer [[tambour]]'), L('cacher'), M('mettre y à ((-200))')])] },
+          { patch: { toucheNote: 'noHide' }, blocks: [E('quand ce lutin est cliqué'), C('si <<la note est dans la zone>> alors', [
+            V('ajouter ((1)) à [[score]]'), E('envoyer [[tambour]]')])],
+            pourquoi: 'La note continue de tomber après le clic : on peut cliquer plusieurs fois dessus. Il faut la cacher.' },
+          { patch: { toucheNote: 'wrongLane' }, blocks: [E('quand ce lutin est cliqué'), C('si <<la note est dans la zone>> alors', [
+            V('ajouter ((1)) à [[score]]'), E('envoyer [[grosse caisse]]'), L('cacher'), M('mettre y à ((-200))')])],
+            pourquoi: 'Ce n\'est pas le bon instrument qui sonne : la note rouge envoie le message « grosse caisse » au lieu de « tambour ».' },
+        ] },
+      chrono('Scène'),
+    ],
+  },
+
+  arcade: {
+    nom: 'Chasse aux bonnes notes', emoji: '🎮', couleur: '#d81b60',
+    pitch: 'Déplace-toi pour attraper les bonnes notes et esquive les mauvaises notes et les remarques !',
+    controles: 'Clavier : flèches ← et →',
+    base: { deplacement: 'none', vitesseEleve: 8, bonne: 'none', vitesseBonne: -4, contactBonne: 'none', pointsBonne: 1, mauvaises: 'none', pointsMauvaise: -1, pointsRemarque: -2, visage: 'none', chrono: 'none', duree: 30 },
+    steps: [
+      { titre: 'L\'élève se déplace aux flèches', seance: 1, lutin: 'Eleve',
+        but: 'Flèche droite → l\'élève va à droite. Flèche gauche → il va à gauche. (Clique d\'abord sur le jeu.)',
+        params: { vitesseEleve: [2, 25, 'pas par image'] },
+        props: [
+          { ok: true, patch: { deplacement: 'ok' }, blocks: [E('quand 🏁 est cliqué'), C('répéter indéfiniment', [
+            C('si <<touche [[flèche droite]] pressée ?>> alors', [M('ajouter {vitesseEleve} à x')]),
+            C('si <<touche [[flèche gauche]] pressée ?>> alors', [M('ajouter [[0 − vitesse]] à x')])])] },
+          { patch: { deplacement: 'once' }, blocks: [E('quand 🏁 est cliqué'),
+            C('si <<touche [[flèche droite]] pressée ?>> alors', [M('ajouter ((8)) à x')]),
+            C('si <<touche [[flèche gauche]] pressée ?>> alors', [M('ajouter ((-8)) à x')])],
+            pourquoi: 'L\'élève ne bouge pas : les touches sont testées une seule fois, au démarrage. Il faut « répéter indéfiniment » pour surveiller le clavier tout le temps.' },
+          { patch: { deplacement: 'inverse' }, blocks: [E('quand 🏁 est cliqué'), C('répéter indéfiniment', [
+            C('si <<touche [[flèche droite]] pressée ?>> alors', [M('ajouter ((-8)) à x')]),
+            C('si <<touche [[flèche gauche]] pressée ?>> alors', [M('ajouter ((8)) à x')])])],
+            pourquoi: 'Les commandes sont inversées ! Ajouter un nombre positif à x fait aller à DROITE.' },
+        ] },
+      { titre: 'La bonne note tombe', seance: 1, lutin: 'BonneNote',
+        but: 'Une bonne note (20/20, 18/20…) tombe. Arrivée en bas, elle repart d\'en haut à un endroit au hasard.',
+        params: { vitesseBonne: [-15, -1, 'pas par image (négatif = descend)'] },
+        props: [
+          { ok: true, patch: { bonne: 'ok' }, blocks: [E('quand 🏁 est cliqué'), C('répéter indéfiniment', [M('ajouter {vitesseBonne} à y'),
+            C('si <<[[ordonnée y]] < ((-170))>> alors', [M('aller à x: [[aléatoire ((-210)) à ((210))]] y: ((170))'), L('basculer sur le costume [[aléatoire ((1)) à ((3))]]')])])] },
+          { patch: { bonne: 'noIf' }, blocks: [E('quand 🏁 est cliqué'), C('répéter indéfiniment', [M('ajouter ((-4)) à y')])],
+            pourquoi: 'La note tombe une fois et reste coincée en bas : il manque le test « si ordonnée y < -170 alors » qui la renvoie en haut.' },
+          { patch: { bonne: 'sameX' }, blocks: [E('quand 🏁 est cliqué'), C('répéter indéfiniment', [M('ajouter ((-4)) à y'),
+            C('si <<[[ordonnée y]] < ((-170))>> alors', [M('aller à x: ((0)) y: ((170))')])])],
+            pourquoi: 'La note tombe toujours au milieu : x: 0 ne change jamais. Il faut un nombre aléatoire pour la surprise.' },
+        ] },
+      { titre: 'Attraper une bonne note = +1', seance: 2, lutin: 'BonneNote',
+        but: 'Quand la bonne note touche l\'élève : +1 point, « pop », et elle repart d\'en haut.',
+        params: { pointsBonne: [1, 10, 'points par bonne note'] },
+        props: [
+          { ok: true, patch: { contactBonne: 'ok' }, blocks: [C('si <<touche [[Eleve]] ?>> alors', [V('ajouter {pointsBonne} à [[score]]'), S('jouer le son [[pop]]'), E('envoyer [[youpi]]'),
+            M('aller à x: [[aléatoire ((-210)) à ((210))]] y: ((170))')])] },
+          { patch: { contactBonne: 'noRespawn' }, blocks: [C('si <<touche [[Eleve]] ?>> alors', [V('ajouter ((1)) à [[score]]'), S('jouer le son [[pop]]')])],
+            pourquoi: 'Le score s\'emballe : tant que la note touche l\'élève, on gagne 1 point à chaque image ! Il faut la renvoyer en haut tout de suite.' },
+          { patch: { contactBonne: 'bord' }, blocks: [C('si <<touche [[bord]] ?>> alors', [V('ajouter ((1)) à [[score]]'),
+            M('aller à x: [[aléatoire ((-210)) à ((210))]] y: ((170))')])],
+            pourquoi: 'On gagne des points sans rien faire : c\'est le contact avec le BORD qui est testé, pas avec l\'élève.' },
+        ] },
+      { titre: 'Mauvaises notes et remarques', seance: 2, lutin: 'MauvaiseNote et Remarque',
+        but: 'Une mauvaise note qui touche l\'élève : −1. Une remarque (plus rapide) : −2. Il faut les esquiver !',
+        params: { pointsMauvaise: [-10, -1, 'points mauvaise note'], pointsRemarque: [-10, -1, 'points remarque'] },
+        props: [
+          { ok: true, patch: { mauvaises: 'ok' }, blocks: [C('si <<touche [[Eleve]] ?>> alors', [V('ajouter {pointsMauvaise} à [[score]]'), S('jouer le son [[oups]]'), E('envoyer [[aïe]]'),
+            M('aller à x: [[aléatoire ((-210)) à ((210))]] y: ((170))')]), { c: 'note', t: 'Remarque : même script, avec ajouter {pointsRemarque} et une vitesse de -6' }] },
+          { patch: { mauvaises: 'gain' }, blocks: [C('si <<touche [[Eleve]] ?>> alors', [V('ajouter ((1)) à [[score]]'), S('jouer le son [[pop]]'),
+            M('aller à x: [[aléatoire ((-210)) à ((210))]] y: ((170))')])],
+            pourquoi: 'Les mauvaises notes font gagner des points ! Il faut ajouter un nombre NÉGATIF.' },
+          { patch: { mauvaises: 'stop' }, blocks: [C('si <<touche [[Eleve]] ?>> alors', [K('stop [[tout]]')])],
+            pourquoi: 'Au premier contact, tout le jeu s\'arrête ! « stop tout » coupe tous les scripts. On voulait juste perdre des points.' },
+        ] },
+      { titre: 'L\'élève fait la grimace', seance: 3, lutin: 'Eleve',
+        but: 'Touché par une mauvaise note ou une remarque, l\'élève prend un air déçu un court instant, puis redevient content.',
+        props: [
+          { ok: true, patch: { visage: 'ok' }, blocks: [E('quand je reçois [[aïe]]'), L('basculer sur le costume [[déçu]]'), K('attendre ((0.4)) seconde'), L('basculer sur le costume [[content]]')] },
+          { patch: { visage: 'stay' }, blocks: [E('quand je reçois [[aïe]]'), L('basculer sur le costume [[déçu]]')],
+            pourquoi: 'L\'élève reste triste pour toujours après le premier contact : il manque le retour au costume « content ».' },
+          { patch: { visage: 'inverse' }, blocks: [E('quand je reçois [[youpi]]'), L('basculer sur le costume [[déçu]]'), K('attendre ((0.4)) seconde'), L('basculer sur le costume [[content]]')],
+            pourquoi: 'L\'élève est déçu quand il attrape une BONNE note ! Le script répond au mauvais message (« youpi » au lieu de « aïe »).' },
+        ] },
+      chrono('Scène'),
+    ],
+  },
+};
