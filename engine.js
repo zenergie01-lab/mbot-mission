@@ -56,7 +56,7 @@ class Game {
     this.cv = canvas; this.ctx = canvas.getContext('2d'); this.type = type; this.cfg = cfg;
     this.opts = opts; this.mouse = { x: 0, y: 0 }; this.keys = {}; this.running = false;
     this._down = e => this.onDown(e); this._move = e => this.onMove(e);
-    this._kd = e => { if (!this.focus) return; if (['ArrowLeft', 'ArrowRight', ' '].includes(e.key)) e.preventDefault(); this.keys[e.key] = true; this.onKey(e.key); };
+    this._kd = e => { if (!this.focus) return; if (['ArrowLeft', 'ArrowRight', ' '].includes(e.key)) e.preventDefault(); if (e.key === ' ' && this.over) { if (!e.repeat) this.start(); return; } this.keys[e.key] = true; this.onKey(e.key); };
     this._ku = e => { this.keys[e.key] = false; };
     canvas.addEventListener('mousedown', this._down); canvas.addEventListener('mousemove', this._move);
     canvas.addEventListener('mouseenter', () => this.focus = true);
@@ -69,7 +69,7 @@ class Game {
   onDown(e) {
     this.focus = true; document.querySelectorAll('canvas').forEach(c => { if (c !== this.cv && c._game) c._game.focus = false; });
     ac(); if (AC && AC.state === 'suspended') AC.resume();
-    if (this.over) { if (this.opts.restartOnClick !== false) this.start(); return; }
+    if (this.over) return;   // en fin de partie, le clic ne relance pas (ESPACE seulement)
     const p = this.toStage(e); this.mouse = p; this.click(p.x, p.y);
   }
   destroy() {
@@ -276,7 +276,7 @@ class Game {
       g.fillStyle = 'rgba(10,10,40,.78)'; g.fillRect(0, 0, 480, 360);
       g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = 'bold 26px Arial'; g.fillText(this.overMsg, 240, 150);
       g.font = 'bold 22px Arial'; g.fillStyle = '#ffd54f'; g.fillText('Score : ' + this.score, 240, 190);
-      g.font = '14px Arial'; g.fillStyle = '#ddd'; g.fillText('Clique pour rejouer', 240, 225); g.textAlign = 'left';
+      g.font = '14px Arial'; g.fillStyle = '#ddd'; g.fillText('Appuie sur ESPACE pour rejouer', 240, 225); g.textAlign = 'left';
     }
     g.restore();
   }

@@ -139,7 +139,7 @@ function viewPlay(id) {
   app().innerHTML = header(`<button class="ghost" onclick="viewHome()">← Accueil</button>`) + `<main class="center">
     <h2>${G.emoji} ${G.nom}</h2><p class="lead">${G.pitch}<br><span class="small">🎮 ${G.controles} · 30 secondes</span></p>
     <canvas id="cv" width="720" height="540" class="stage big"></canvas>
-    <div class="row"><button onclick="viewPlay('${id}')">🔁 Rejouer</button><button class="ghost" onclick="viewBuild('${id}')">🛠 Construire ce jeu</button></div></main>`;
+    <p class="small">Fin de partie : appuie sur <b>ESPACE</b> pour rejouer.</p><div class="row"><button class="ghost" onclick="viewBuild('${id}')">🛠 Construire ce jeu</button></div></main>`;
   makeGame($('#cv'), id, fullCfg(id), { focus: true, record: e.records[id] ?? 0,
     onEnd: s => { if (e.records[id] === undefined || s > e.records[id]) { e.records[id] = s; save(); } envoyer(id, 'partie', s); } });
 }
