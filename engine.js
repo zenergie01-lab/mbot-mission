@@ -176,22 +176,20 @@ class Game {
   }
   click_carnaval(x, y) {
     const c = this.cfg;
-    if (c.notes && c.notes !== 'none') for (const n of this.notes) {
-      if (!n.vis || !hit(n, x, y)) continue;
-      if (!c.clicNote || c.clicNote === 'none') return;
-      const ok = c.clicNote === 'and' ? (n.y > c.zoneBas && n.y < c.zoneHaut)
-        : c.clicNote === 'or' ? (n.y > c.zoneBas || n.y < c.zoneHaut) : (n.y > c.zoneBas);
+    this.inst.forEach((s, i) => {
+      if (!hit(s, x, y)) return;
+      if (c.son === 'click') this.jouer(i);
+      if (c.son !== 'click' || !c.clicNote || c.clicNote === 'none') return;
       if (this.temps !== null && this.temps <= 0) return;
+      const n = this.notes[i], y0 = n.vis ? n.y : 999;
+      const ok = c.clicNote === 'and' ? (y0 > c.zoneBas && y0 < c.zoneHaut)
+        : c.clicNote === 'or' ? (y0 > c.zoneBas || y0 < c.zoneHaut) : (y0 > c.zoneBas && y0 !== 999);
       if (ok) {
         this.add(1);
-        if (c.toucheNote === 'ok') { this.jouer(n.lane); n.vis = false; n.wait = rndi(1, 4) * 0.5; }
-        else if (c.toucheNote === 'noHide') { this.jouer(n.lane); }
-        else if (c.toucheNote === 'wrongLane') { this.jouer((n.lane + 1) % 3); n.vis = false; n.wait = rndi(1, 4) * 0.5; }
-        else SON.pop();
+        const cible = c.toucheNote === 'wrongLane' ? this.notes[(i + 1) % 3] : n;
+        if (c.toucheNote === 'ok' || c.toucheNote === 'wrongLane') { cible.vis = false; cible.wait = rndi(1, 4) * 0.5; }
       } else { this.add(-1); SON.oups(); }
-      return;
-    }
-    this.inst.forEach((s, i) => { if (hit(s, x, y) && c.son === 'click') this.jouer(i); });
+    });
   }
   onKey(k) { if (this.type === 'carnaval' && k === ' ' && this.cfg.son === 'space' && !this.over) this.jouer(0); }
   draw_carnaval() {
