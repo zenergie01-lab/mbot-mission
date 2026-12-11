@@ -82,3 +82,10 @@ canvas.stage.big { max-width: 720px; }
 .test { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; align-items: end; }
 .test label { font-size: 13px; font-weight: 700; } .test input, .test select { width: 100%; padding: 6px; border: 2px solid #d5d8ea; border-radius: 7px; font-family: inherit; }
 .test .wide { grid-column: 1 / -1; } .test button { grid-column: 1 / -1; }
+
+.tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.tab th { text-align: left; font-size: 13px; color: var(--muted); padding: 4px; }
+.tab tr.moi td { background: #fff8d6; font-weight: 700; }
+
+.kit { margin-left: 10px; font-size: 13px; font-weight: 700; color: var(--c); text-decoration: none; border: 2px solid var(--c); border-radius: 8px; padding: 2px 8px; }
+.kit:hover { background: var(--c); color: #fff; }

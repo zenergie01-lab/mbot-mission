@@ -31,6 +31,29 @@ function seededOrder(seed, n) {
   return a;
 }
 
+/* ---------- scores en ligne (n8n) ---------- */
+const API = 'https://n8n.srv999617.hstgr.cloud/webhook/';
+DB.queue = DB.queue || [];
+function envoyer(jeu, type, score, etoiles = 0) {
+  const e = me(); if (!e) return;
+  DB.queue.push({ t: 'ctj2026', classe: e.classe, eleve: `${e.prenom} ${e.initiale}`, jeu, type, score, etoiles });
+  save(); flush();
+}
+let flushing = false;
+async function flush() {
+  if (flushing || !DB.queue.length) return; flushing = true;
+  while (DB.queue.length) {
+    const q = DB.queue[0];
+    try {
+      const r = await fetch(API + 'code-ton-jeu-score?' + new URLSearchParams(q), { mode: 'cors' });
+      if (!r.ok && r.status !== 500) break;   // 500 = refusé par la validation : on l'abandonne
+      DB.queue.shift(); save();
+    } catch (err) { break; }
+  }
+  flushing = false;
+}
+setInterval(flush, 30000);
+
 /* ---------- rendu des blocs ---------- */
 function fmt(t, cfg, editable, params) {
   let s = esc(t);
@@ -62,33 +85,31 @@ function blocks(list, cfg, editable, params) {
 function header(extra = '') {
   const e = me();
   return `<header><div class="logo">🧩 Code ton jeu</div><div class="who">${extra}
-    ${e ? `<span class="badge">${esc(e.prenom)} ${esc(e.initiale)}. · ${esc(e.classe)}</span>
+    ${e ? `<button class="ghost" onclick="viewClassement()">🏆 Classement</button><span class="badge">${esc(e.prenom)} ${esc(e.initiale)}. · ${esc(e.classe)}</span>
     <button class="ghost" onclick="logout()">Changer d'élève</button>` : ''}</div></header>`;
 }
 
 function viewLogin() {
   killGames();
-  const classes = ['4e1', '4e2', '4e3', '4e4', '4e5', '4e6', '4e7', '3e1', '3e2', '3e3', '3e4'];
+  const C4 = ['4_PARK', '4_CAUS', '4_LERY', '4_GAMA', '4_DIAZ', '4_BART', '4_EGEE'], C3 = ['3_GOYA', '3_KLEE', '3_EOLE', '3_HALS'];
   app().innerHTML = header() + `<main class="center"><div class="card login">
     <h1>🧩 Code ton jeu</h1>
     <p class="lead">Joue à 3 jeux, choisis-en un, puis construis-le étape par étape en trouvant le bon code !</p>
     <form id="f">
       <label>Ta classe<select name="classe" required><option value="">— choisis —</option>
-        <optgroup label="4e">${classes.filter(c => c[0] === '4').map(c => `<option>${c}</option>`).join('')}</optgroup>
-        <optgroup label="3e">${classes.filter(c => c[0] === '3').map(c => `<option>${c}</option>`).join('')}</optgroup>
-        <option value="autre">Autre…</option></select></label>
-      <label id="autreL" hidden>Nom de ta classe<input name="autre" maxlength="10" placeholder="ex. 4A"></label>
+        <optgroup label="4e">${C4.map(c => `<option>${c}</option>`).join('')}</optgroup>
+        <optgroup label="3e">${C3.map(c => `<option>${c}</option>`).join('')}</optgroup></select></label>
       <label>Ton prénom<input name="prenom" required maxlength="20" autocomplete="off"></label>
       <label>Première lettre de ton nom<input name="initiale" required maxlength="1" pattern="[A-Za-zÀ-ÿ]" class="ini" autocomplete="off"></label>
       <button class="big">C'est parti ▶</button>
-      <p class="small">Seuls ta classe, ton prénom et l'initiale de ton nom sont enregistrés, sur cet ordinateur uniquement.</p>
+      <p class="small">Seuls ta classe, ton prénom et l'initiale de ton nom sont enregistrés, avec tes scores pour le classement de la classe.</p>
     </form></div></main>`;
   const f = $('#f');
-  f.classe.onchange = () => { $('#autreL').hidden = f.classe.value !== 'autre'; };
   f.onsubmit = ev => {
     ev.preventDefault();
-    const classe = f.classe.value === 'autre' ? (f.autre.value.trim() || 'autre') : f.classe.value;
-    const prenom = f.prenom.value.trim().replace(/^./, c => c.toUpperCase());
+    const classe = f.classe.value;
+    const prenom = f.prenom.value.replace(/[^A-Za-zÀ-ÿ' -]/g, '').trim().replace(/^./, c => c.toUpperCase());
+    if (!prenom) { alert('Écris ton prénom avec des lettres.'); return; }
     const initiale = f.initiale.value.trim().toUpperCase();
     const k = `${classe}|${prenom.toLowerCase()}|${initiale}`;
     DB.eleves[k] = DB.eleves[k] || { classe, prenom, initiale, progress: {}, records: {} };
@@ -120,9 +141,10 @@ function viewPlay(id) {
     <canvas id="cv" width="720" height="540" class="stage big"></canvas>
     <div class="row"><button onclick="viewPlay('${id}')">🔁 Rejouer</button><button class="ghost" onclick="viewBuild('${id}')">🛠 Construire ce jeu</button></div></main>`;
   makeGame($('#cv'), id, fullCfg(id), { focus: true, record: e.records[id] ?? 0,
-    onEnd: s => { if (e.records[id] === undefined || s > e.records[id]) { e.records[id] = s; save(); } } });
+    onEnd: s => { if (e.records[id] === undefined || s > e.records[id]) { e.records[id] = s; save(); } envoyer(id, 'partie', s); } });
 }
 
+const KITS = { plage: 'Operation_Plage_propre', carnaval: 'Tambouye_du_Carnaval', arcade: 'Chasse_aux_bonnes_notes' };
 let ST = {};   // état de l'étape en cours
 function viewBuild(id, i) {
   killGames(); const G = GAMES[id], P = progress(id);
@@ -134,7 +156,8 @@ function viewBuild(id, i) {
   const done = !!P.done[i];
   const dots = G.steps.map((s, k) => `<button class="dot ${P.done[k] ? 'ok' : ''} ${k === i ? 'cur' : ''}" ${k <= P.step ? '' : 'disabled'} onclick="viewBuild('${id}',${k})" title="${esc(s.titre)}">${k + 1}</button>`).join('');
   app().innerHTML = header(`<button class="ghost" onclick="viewHome()">← Accueil</button>`) + `<main>
-    <div class="steps-top" style="--c:${G.couleur}"><div><span class="pill">Séance ${step.seance}</span> <b>${G.emoji} ${G.nom}</b></div><div class="dots">${dots}</div></div>
+    <div class="steps-top" style="--c:${G.couleur}"><div><span class="pill">Séance ${step.seance}</span> <b>${G.emoji} ${G.nom}</b>
+      <a class="kit" href="kits/KIT_${KITS[id]}.sb3" download title="Fonds, lutins et sons, sans le code : à ouvrir dans mBlock">📦 Kit de départ mBlock</a></div><div class="dots">${dots}</div></div>
     <h2>Étape ${i + 1} : ${step.titre}</h2>
     <div class="two">
       <section class="card"><h3>🎯 Ce que tu dois obtenir</h3><p class="but">${step.but}</p>
@@ -214,6 +237,7 @@ function viewBilan(id) {
   killGames(); const G = GAMES[id], P = progress(id), e = me(); e.records = e.records || {};
   const stars = G.steps.map((s, k) => P.done[k] ? Math.max(1, 3 - P.done[k].errors) : 0);
   const tot = stars.reduce((a, b) => a + b, 0);
+  if (P.sent !== tot) { P.sent = tot; save(); envoyer(id, 'construction', tot, tot); }
   const cfg = studentCfg(id, G.steps.length, null);
   const mods = Object.entries(P.mods);
   app().innerHTML = header(`<button class="ghost" onclick="viewHome()">← Accueil</button>`) + `<main>
@@ -241,4 +265,32 @@ function saveTest(id) {
   const b = event.target; b.textContent = '✅ Enregistré'; setTimeout(() => b.textContent = 'Enregistrer le test', 1500);
 }
 
+async function viewClassement(onglet = 'classes') {
+  killGames(); const e = me();
+  app().innerHTML = header(`<button class="ghost" onclick="viewHome()">← Accueil</button>`) + `<main><h2>🏆 Classement</h2>
+    <div class="tabs">${[['classes', '🏫 Ligue des classes'], ['records', '🎮 Records par jeu'], ['maclasse', '👥 Ma classe']].map(([k, t]) =>
+      `<button class="${k === onglet ? '' : 'ghost'}" onclick="viewClassement('${k}')">${t}</button>`).join('')}</div>
+    <div class="card" id="cl"><p>Chargement…</p></div></main>`;
+  let d;
+  try { const r = await fetch(API + 'code-ton-jeu-classement', { mode: 'cors' }); d = await r.json(); }
+  catch (err) { $('#cl').innerHTML = '<p>⚠️ Classement injoignable pour le moment. Réessaie plus tard.</p>'; return; }
+  const med = i => ['🥇', '🥈', '🥉'][i] || (i + 1);
+  let h = '';
+  if (onglet === 'classes') {
+    h = `<p class="small">Points = total des étoiles gagnées en construisant les jeux (3 ⭐ par étape réussie du premier coup).</p>
+      <table class="tab"><tr><th></th><th>Classe</th><th>⭐ Étoiles</th><th>Joueurs</th><th>⭐ / joueur</th><th>Meilleur score</th></tr>
+      ${d.classes.map((c, i) => `<tr class="${e && c.classe === e.classe ? 'moi' : ''}"><td>${med(i)}</td><td><b>${esc(c.classe)}</b></td><td>${c.etoiles}</td><td>${c.joueurs}</td><td>${c.moyenne}</td><td>${c.meilleur ?? '—'}</td></tr>`).join('') || '<tr><td colspan="6">Pas encore de score.</td></tr>'}</table>`;
+  } else if (onglet === 'records') {
+    h = `<div class="grid3">${Object.entries(GAMES).map(([id, G]) => `<div><h3>${G.emoji} ${G.nom}</h3><table class="tab">
+      ${(d.records[id] || []).map((r, i) => `<tr class="${e && r.eleve === e.prenom + ' ' + e.initiale && r.classe === e.classe ? 'moi' : ''}"><td>${med(i)}</td><td>${esc(r.eleve)}.</td><td class="small">${esc(r.classe)}</td><td><b>${r.score}</b></td></tr>`).join('') || '<tr><td>Pas encore de partie.</td></tr>'}
+      </table></div>`).join('')}</div><p class="small">Seules les parties du mode « ▶ Jouer » comptent (règles normales).</p>`;
+  } else {
+    const liste = d.eleves.filter(x => e && x.classe === e.classe);
+    h = `<h3>${esc(e ? e.classe : '')}</h3><table class="tab"><tr><th></th><th>Élève</th><th>⭐ Construction</th>${Object.values(GAMES).map(G => `<th>${G.emoji} record</th>`).join('')}</tr>
+      ${liste.map((x, i) => `<tr class="${x.eleve === e.prenom + ' ' + e.initiale ? 'moi' : ''}"><td>${med(i)}</td><td>${esc(x.eleve)}.</td><td>${x.total}</td>${Object.keys(GAMES).map(k => `<td>${x.records[k] ?? '—'}</td>`).join('')}</tr>`).join('') || '<tr><td colspan="6">Personne de ta classe n\'a encore de score.</td></tr>'}</table>`;
+  }
+  $('#cl').innerHTML = h + `<p class="small">Mis à jour : ${new Date(d.maj).toLocaleString('fr-FR')}</p>`;
+}
+
+loadImages().then(() => flush());
 loadImages().then(() => { me() ? viewHome() : viewLogin(); });
