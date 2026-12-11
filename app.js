@@ -125,7 +125,7 @@ function viewHome() {
     <div class="grid3">${Object.entries(GAMES).map(([id, G]) => {
       const P = (e.progress || {})[id]; const n = P ? Object.keys(P.done).length : 0;
       return `<div class="card game" style="--c:${G.couleur}">
-        <div class="thumb"><img src="assets/${id === 'arcade' ? 'arcade' : id}.svg" alt=""><span>${G.emoji}</span></div>
+        <div class="thumb"><img src="assets/${id}.${id === 'carnaval' ? 'png' : 'svg'}" alt=""><span>${G.emoji}</span></div>
         <h3>${G.nom}</h3><p>${G.pitch}</p><p class="small">🎮 ${G.controles}</p>
         <p class="small">🏆 Ton record : <b>${(e.records || {})[id] ?? '—'}</b></p>
         <div class="row"><button class="ghost" onclick="viewPlay('${id}')">▶ Jouer</button>

@@ -5,7 +5,7 @@ const IMG_NAMES = ['plage','epuisette','sac','canette','bouteille','tortue','car
 function loadImages() {
   return Promise.all(IMG_NAMES.map(n => new Promise(res => {
     const im = new Image(); im.onload = () => res(); im.onerror = () => res();
-    im.src = 'assets/' + n + '.svg'; IMG[n] = im;
+    im.src = 'assets/' + n + (n === 'carnaval' ? '.png' : '.svg'); IMG[n] = im;
   })));
 }
 
@@ -194,6 +194,10 @@ class Game {
   onKey(k) { if (this.type === 'carnaval' && k === ' ' && this.cfg.son === 'space' && !this.over) this.jouer(0); }
   draw_carnaval() {
     this.bg('carnaval');
+    const g = this.ctx, zb = 180 - this.cfg.zoneHaut, zh = this.cfg.zoneHaut - this.cfg.zoneBas;
+    g.fillStyle = 'rgba(255,235,59,0.45)'; g.fillRect(0, zb, 480, zh);
+    g.strokeStyle = '#ffd700'; g.lineWidth = 3; g.strokeRect(1.5, zb, 477, zh);
+    g.fillStyle = '#fff'; g.font = 'bold 12px Arial'; g.textAlign = 'right'; g.fillText('ZONE DORÉE', 470, zb + 15); g.textAlign = 'left';
     this.inst.forEach(s => this.spr(s));
     if (this.cfg.notes && this.cfg.notes !== 'none') this.notes.forEach(n => { if (n.vis) this.spr(n); });
   }
