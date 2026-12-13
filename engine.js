@@ -1,11 +1,13 @@
 /* Moteur des 3 jeux : le comportement dépend de l'objet cfg (le "code" choisi). */
 const IMG = {};
-const IMG_NAMES = ['plage','epuisette','sac','canette','bouteille','tortue','carnaval','tambour','grosse','chacha',
-  'note1','note2','note3','arcade','eleve_content','eleve_decu','n20','n18','n16','n4','n2','n6','r1','r2','r3'];
+const IMG_NAMES = ['epuisette','sac','canette','bouteille','tortue','tambour','grosse','chacha',
+  'note1','note2','note3','eleve_content','eleve_decu','n20','n18','n16','n4','n2','n6','r1','r2','r3'];
 function loadImages() {
-  return Promise.all(IMG_NAMES.map(n => new Promise(res => {
+  const liste = IMG_NAMES.map(n => [n, 'assets/' + n + '.svg'])
+    .concat(Object.entries(FONDS).map(([k, f]) => [k, 'assets/' + f.fichier]));
+  return Promise.all(liste.map(([n, src]) => new Promise(res => {
     const im = new Image(); im.onload = () => res(); im.onerror = () => res();
-    im.src = 'assets/' + n + (n === 'carnaval' ? '.png' : '.svg'); IMG[n] = im;
+    im.src = src; IMG[n] = im;
   })));
 }
 
@@ -88,7 +90,7 @@ class Game {
   }
   loop() {
     if (!this.running) return;
-    const now = performance.now(); this.acc += Math.min(now - this.last, 200); this.last = now;
+    const now = performance.now(); this.acc += Math.min(now - this.last, 200) * (window.VITESSE || 1); this.last = now;
     while (this.acc >= 1000 / 30) { this.acc -= 1000 / 30; if (!this.over) this.step(); }
     this.draw(); this.raf = requestAnimationFrame(() => this.loop());
   }
@@ -111,10 +113,14 @@ class Game {
     this.net = { img: 'epuisette', x: 0, y: 0 };
     this.dechet = { img: 'sac', x: 60, y: -80 }; this.dTimer = 0;
     this.tortue = { img: 'tortue', x: -230, y: rnd(-150, -60) };
+    this.cosIdx = 0;
     if (this.cfg.dechet === 'random') this.placeDechet();
     this.netOnce = false;
+    const ns = this.cfg.netStart;
+    if (ns === 'coin') { this.net.x = 200; this.net.y = 140; }
   }
-  placeDechet() { this.dechet.img = ['sac', 'canette', 'bouteille'][rndi(0, 2)]; this.dechet.x = rndi(-200, 200); this.dechet.y = rndi(-150, 40); }
+  placeDechet() { const L = ['sac', 'canette', 'bouteille'], c = this.cfg.costume;
+    this.dechet.img = c === 'random' ? L[rndi(0, 2)] : c === 'suivant' ? L[this.cosIdx++ % 3] : 'sac'; this.dechet.x = rndi(-200, 200); this.dechet.y = rndi(-150, 40); }
   step_plage() {
     const c = this.cfg;
     if (c.epuisette === 'follow') { this.net.x = this.mouse.x; this.net.y = this.mouse.y; }
@@ -143,8 +149,9 @@ class Game {
   }
   draw_plage() {
     const c = this.cfg;
-    this.bg('plage');
-    if (c.epuisette && c.epuisette !== 'none') this.spr(this.net, 35, 33);
+    this.bg(c.fond);
+    const netVisible = (c.epuisette && c.epuisette !== 'none') || (c.netStart && c.netStart !== 'none' && c.netStart !== 'cache');
+    if (netVisible) this.spr(this.net, 35, 33);
     if (c.tortue && c.tortue !== 'none') this.spr(this.tortue);
     if (c.dechet && c.dechet !== 'none') this.spr(this.dechet);
   }
@@ -153,8 +160,14 @@ class Game {
   init_carnaval() {
     this.inst = [['tambour', 'tambour'], ['grosse', 'grosse'], ['chacha', 'chacha']].map(([img, son], i) =>
       ({ img, son, x: -150 + 150 * i, y: -145, size: 100, until: 0 }));
-    this.notes = [1, 2, 3].map(i => ({ img: 'note' + i, lane: i - 1, x: -150 + 150 * (i - 1), y: 170, vis: false, wait: rnd(0.3, 1.5), moved: false }));
+    this.notes = [1, 2, 3].map(i => ({ img: 'note' + i, lane: i - 1, x: -150 + 150 * (i - 1), y: 170, vis: false, wait: this.attenteNote(true), moved: false }));
     if (this.cfg.son === 'flag') this.inst.forEach((s, i) => setTimeout(() => this.jouer(i), 300 * i));
+  }
+  attenteNote(debut) {
+    const a = this.cfg.attenteNotes;
+    if (a === 'random') return debut ? rnd(0.3, 1.5) : rndi(1, 4) * 0.5;
+    if (a === 'fixe') return 1;
+    return 0;
   }
   jouer(i) {
     const s = this.inst[i], c = this.cfg; SON[s.son]();
@@ -169,7 +182,7 @@ class Game {
       if (c.notes === 'ok') {
         if (!n.vis) { n.wait -= 1 / 30; if (n.wait <= 0) { n.vis = true; n.y = 170; } continue; }
         n.y += c.vitesseNotes; n.y = fenceY(n);
-        if (n.y < -125) { n.vis = false; n.wait = rndi(1, 4) * 0.5; }
+        if (n.y < -125) { n.vis = false; n.wait = this.attenteNote(); }
       } else if (c.notes === 'once') { n.vis = true; if (!n.moved) { n.y = 170 - 4; n.moved = true; } }
       else if (c.notes === 'up') { n.vis = true; n.y = fenceY({ img: n.img, y: n.y + 4 }); }
     }
@@ -187,13 +200,14 @@ class Game {
       if (ok) {
         this.add(1);
         const cible = c.toucheNote === 'wrongLane' ? this.notes[(i + 1) % 3] : n;
-        if (c.toucheNote === 'ok' || c.toucheNote === 'wrongLane') { cible.vis = false; cible.wait = rndi(1, 4) * 0.5; }
-      } else { this.add(-1); SON.oups(); }
+        if (c.toucheNote === 'ok' || c.toucheNote === 'wrongLane') { cible.vis = false; cible.wait = this.attenteNote(); }
+      } else if (c.penalite === 'moins') { this.add(-1); SON.oups(); }
+      else if (c.penalite === 'plus') { this.add(1); }
     });
   }
   onKey(k) { if (this.type === 'carnaval' && k === ' ' && this.cfg.son === 'space' && !this.over) this.jouer(0); }
   draw_carnaval() {
-    this.bg('carnaval');
+    this.bg(this.cfg.fond);
     const g = this.ctx, zb = 180 - this.cfg.zoneHaut, zh = this.cfg.zoneHaut - this.cfg.zoneBas;
     g.fillStyle = 'rgba(255,235,59,0.45)'; g.fillRect(0, zb, 480, zh);
     g.strokeStyle = '#ffd700'; g.lineWidth = 3; g.strokeRect(1.5, zb, 477, zh);
@@ -204,7 +218,8 @@ class Game {
 
   /* ===================== ARCADE : BONNES NOTES ===================== */
   init_arcade() {
-    this.el = { img: 'eleve_content', x: 0, y: -140, size: 100, until: 0 };
+    const d = this.cfg.depart, pos = { bas: [0, -140], haut: [0, 140], gauche: [-140, 0] }[d] || [0, 0];
+    this.el = { img: 'eleve_content', x: pos[0], y: pos[1], size: 100, until: 0 };
     const mk = (imgs, v, d) => ({ imgs, img: imgs[0], x: rndi(-210, 210), y: 170, v, wait: d, vis: false });
     this.bonne = mk(['n20', 'n18', 'n16'], 0, 0);
     this.mauv = mk(['n4', 'n2', 'n6'], -5, 1); this.rem = mk(['r1', 'r2', 'r3'], -6, 2);
@@ -240,18 +255,55 @@ class Game {
       }
       if (o.y < -170) this.enHaut(o);
     }
+    if (c.plancher === 'ok' && this.score < 0) this.score = 0;
+    else if (c.plancher === 'inverse' && this.score > 0) this.score = 0;
+    else if (c.plancher === 'toujours') this.score = 0;
   }
   click_arcade() {}
   draw_arcade() {
-    const c = this.cfg; this.bg('arcade');
+    const c = this.cfg; this.bg(c.fond);
     if (c.mauvaises && c.mauvaises !== 'none') [this.mauv, this.rem].forEach(o => { if (o.vis) this.spr(o); });
     if (c.bonne && c.bonne !== 'none') this.spr(this.bonne);
     this.spr(this.el);
   }
 
+  /* ===================== repère x/y ===================== */
+  lutinsVisibles() {
+    const c = this.cfg, L = [];
+    if (this.type === 'plage') {
+      if ((c.epuisette && c.epuisette !== 'none') || (c.netStart && c.netStart !== 'none' && c.netStart !== 'cache')) L.push(['Epuisette', this.net]);
+      if (c.dechet && c.dechet !== 'none') L.push(['Dechet', this.dechet]);
+      if (c.tortue && c.tortue !== 'none') L.push(['Tortue', this.tortue]);
+    } else if (this.type === 'carnaval') {
+      this.notes.forEach((n, i) => { if (n.vis) L.push(['Note' + (i + 1), n]); });
+    } else {
+      L.push(['Eleve', this.el]);
+      if (c.bonne && c.bonne !== 'none') L.push(['BonneNote', this.bonne]);
+    }
+    return L;
+  }
+  drawRepere() {
+    const g = this.ctx;
+    g.save(); g.lineWidth = 1; g.strokeStyle = 'rgba(255,255,255,.55)'; g.fillStyle = '#fff';
+    g.font = 'bold 10px Arial'; g.shadowColor = '#000'; g.shadowBlur = 3;
+    for (let x = -180; x <= 180; x += 60) { g.beginPath(); g.moveTo(240 + x, 0); g.lineTo(240 + x, 360); g.setLineDash(x ? [3, 4] : []); g.stroke(); if (x) g.fillText(x, 242 + x, 192); }
+    for (let y = -120; y <= 120; y += 60) { g.beginPath(); g.moveTo(0, 180 - y); g.lineTo(480, 180 - y); g.setLineDash(y ? [3, 4] : []); g.stroke(); if (y) g.fillText(y, 244, 176 - y); }
+    g.setLineDash([]); g.strokeStyle = '#ffeb3b'; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(0, 180); g.lineTo(480, 180); g.moveTo(240, 0); g.lineTo(240, 360); g.stroke();
+    g.fillStyle = '#ffeb3b'; g.fillText('x →', 455, 174); g.fillText('↑ y', 246, 352 - 340 + 10); g.fillText('0', 243, 192);
+    for (const [nom, s] of this.lutinsVisibles()) {
+      g.fillStyle = 'rgba(0,0,0,.65)'; const t = `${nom} x:${Math.round(s.x)} y:${Math.round(s.y)}`;
+      const w = g.measureText(t).width + 8, px = Math.min(470 - w, Math.max(4, 240 + s.x - w / 2)), py = Math.min(350, Math.max(14, 180 - s.y + 34));
+      g.shadowBlur = 0; g.fillRect(px, py - 11, w, 15); g.fillStyle = '#fff'; g.fillText(t, px + 4, py);
+    }
+    const m = `souris x:${Math.round(this.mouse.x)} y:${Math.round(this.mouse.y)}`;
+    g.shadowBlur = 0; g.fillStyle = 'rgba(0,0,0,.7)'; g.fillRect(360, 340, 116, 16); g.fillStyle = '#ffeb3b'; g.fillText(m, 364, 352);
+    g.restore();
+  }
+
   /* ===================== dessin ===================== */
   click(x, y) { this['click_' + this.type](x, y); }
-  bg(n) { this.ctx.drawImage(IMG[n], 0, 0, 480, 360); }
+  bg(n) { const im = IMG[n] || IMG[Object.keys(FONDS)[0]]; this.ctx.drawImage(im, 0, 0, 480, 360); }
   spr(s, cx, cy) {
     const im = IMG[s.img]; if (!im) return; const [w, h] = SIZES[s.img]; const k = (s.size || 100) / 100;
     const ox = cx !== undefined ? cx : w / 2, oy = cy !== undefined ? cy : h / 2;
@@ -260,6 +312,7 @@ class Game {
   draw() {
     const g = this.ctx; g.save(); g.setTransform(this.cv.width / 480, 0, 0, this.cv.height / 360, 0, 0);
     this['draw_' + this.type]();
+    if (window.REPERE) this.drawRepere();
     if (this.bubble) {
       const b = this.bubble, x = 240 + b.s.x + 10, y = 180 - b.s.y - 55;
       g.font = 'bold 14px Arial'; const w = g.measureText(b.txt).width + 16;

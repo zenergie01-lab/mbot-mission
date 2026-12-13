@@ -89,3 +89,14 @@ canvas.stage.big { max-width: 720px; }
 
 .kit { margin-left: 10px; font-size: 13px; font-weight: 700; color: var(--c); text-decoration: none; border: 2px solid var(--c); border-radius: 8px; padding: 2px 8px; }
 .kit:hover { background: var(--c); color: #fff; }
+.tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 10px 14px; }
+.tools button.on { background: #4c5fd5; color: #fff; border-color: #4c5fd5; }
+.blk.diff, .cblk.diff { outline: 3px dashed #e53935; outline-offset: 2px; }
+.diffex { outline: 2px dashed #e53935; padding: 0 4px; border-radius: 3px; }
+.pq { font-size: 13px; color: #8a3b00; background: #fff3e0; border-radius: 7px; padding: 6px 8px; margin: 8px 0 0; }
+.fondmini { width: 100%; aspect-ratio: 4/3; object-fit: cover; border-radius: 8px; display: block; margin-bottom: 6px; }
+.cmp3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+@media (max-width: 900px) { .cmp3 { grid-template-columns: 1fr; } }
+.cmplabel { font-weight: 800; margin-bottom: 4px; }
+.indices { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.prop .pin { pointer-events: none; }

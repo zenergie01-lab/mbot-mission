@@ -13,13 +13,19 @@ function makeGame(canvas, type, cfg, opts) { const g = new Game(canvas, type, cf
 
 function progress(jeu) {
   const e = me(); e.progress = e.progress || {};
-  return e.progress[jeu] = e.progress[jeu] || { step: 0, done: {}, mods: {}, mblock: {} };
+  if (!e.progress[jeu] || e.progress[jeu].v !== 2) e.progress[jeu] = { v: 2, step: 0, done: {}, mods: {}, choix: {} };
+  return e.progress[jeu];
 }
-function fullCfg(jeu) { const G = GAMES[jeu]; const c = { ...G.base }; G.steps.forEach(s => Object.assign(c, s.props.find(p => p.ok).patch)); return c; }
-function expectedCfg(jeu, i) { const G = GAMES[jeu]; const c = { ...G.base }; for (let k = 0; k <= i; k++) Object.assign(c, G.steps[k].props.find(p => p.ok).patch); return c; }
+function bonPatch(jeu, k) {
+  const s = GAMES[jeu].steps[k];
+  if (s.libre) { const e = me(), ch = e && e.progress && e.progress[jeu] && e.progress[jeu].choix; return s.props[(ch && ch[k]) ?? 0].patch; }
+  return s.props.find(p => p.ok).patch;
+}
+function fullCfg(jeu) { const G = GAMES[jeu]; const c = { ...G.base }; G.steps.forEach((s, k) => Object.assign(c, bonPatch(jeu, k))); return c; }
+function expectedCfg(jeu, i) { const G = GAMES[jeu]; const c = { ...G.base }; for (let k = 0; k <= i; k++) Object.assign(c, bonPatch(jeu, k)); return c; }
 function studentCfg(jeu, i, prop) {
   const G = GAMES[jeu], P = progress(jeu); const c = { ...G.base };
-  for (let k = 0; k < i; k++) Object.assign(c, G.steps[k].props.find(p => p.ok).patch);
+  for (let k = 0; k < i; k++) Object.assign(c, bonPatch(jeu, k));
   Object.assign(c, P.mods);
   if (prop) { Object.assign(c, prop.patch); }
   return c;
@@ -68,16 +74,18 @@ function fmt(t, cfg, editable, params) {
   s = s.replace(/&lt;&lt;(.*?)&gt;&gt;/g, '<span class="hex">$1</span>');
   return s;
 }
-function blocks(list, cfg, editable, params) {
+function aide(t) { const a = AIDE.find(([re]) => re.test(t)); return a ? ` title="${esc(a[1])}"` : ''; }
+function blocks(list, cfg, editable, params, ref) {
+  const d = t => ref && !ref.has(t) ? ' diff' : '';
   return list.map(b => {
     if (b.in) {
-      return `<div class="cblk c-${b.c}"><div class="chead">${fmt(b.t, cfg, editable, params)}</div>
-        <div class="cin">${blocks(b.in, cfg, editable, params)}</div>
-        ${b.t2 ? `<div class="chead">${fmt(b.t2, cfg, editable, params)}</div><div class="cin">${blocks(b.in2, cfg, editable, params)}</div>` : ''}
+      return `<div class="cblk c-${b.c}${d(b.t)}"><div class="chead"${aide(b.t)}>${fmt(b.t, cfg, editable, params)}</div>
+        <div class="cin">${blocks(b.in, cfg, editable, params, ref)}</div>
+        ${b.t2 ? `<div class="chead"${aide(b.t2)}>${fmt(b.t2, cfg, editable, params)}</div><div class="cin">${blocks(b.in2, cfg, editable, params, ref)}</div>` : ''}
         <div class="cfoot"></div></div>`;
     }
     const hat = b.c === 'event' && /^quand/.test(b.t) ? ' hat' : '';
-    return `<div class="blk c-${b.c}${hat}">${fmt(b.t, cfg, editable, params)}</div>`;
+    return `<div class="blk c-${b.c}${hat}${d(b.t)}"${aide(b.t)}>${fmt(b.t, cfg, editable, params)}</div>`;
   }).join('');
 }
 
@@ -94,7 +102,7 @@ function viewLogin() {
   const C4 = ['4_PARK', '4_CAUS', '4_LERY', '4_GAMA', '4_DIAZ', '4_BART', '4_EGEE'], C3 = ['3_GOYA', '3_KLEE', '3_EOLE', '3_HALS'];
   app().innerHTML = header() + `<main class="center"><div class="card login">
     <h1>🧩 Code ton jeu</h1>
-    <p class="lead">Joue à 3 jeux, choisis-en un, puis construis-le étape par étape en trouvant le bon code !</p>
+    <p class="lead">Joue à 3 jeux, choisis-en un, puis découvre son code étape par étape en trouvant le bon code parmi 3 !</p>
     <form id="f">
       <label>Ta classe<select name="classe" required><option value="">— choisis —</option>
         <optgroup label="4e">${C4.map(c => `<option>${c}</option>`).join('')}</optgroup>
@@ -121,16 +129,16 @@ function logout() { DB.current = null; save(); viewLogin(); }
 function viewHome() {
   killGames(); const e = me();
   app().innerHTML = header() + `<main><h2>Bonjour ${esc(e.prenom)} 👋</h2>
-    <p class="lead">1. <b>Joue</b> aux 3 jeux. 2. <b>Choisis</b> celui que ton équipe veut construire. 3. <b>Construis-le</b> étape par étape.</p>
+    <p class="lead">1. <b>Joue</b> aux 3 jeux. 2. <b>Choisis</b> celui que ton équipe préfère. 3. <b>Comprends son code</b> étape par étape : à chaque étape, trouve parmi 3 codes celui qui donne le bon résultat.</p>
     <div class="grid3">${Object.entries(GAMES).map(([id, G]) => {
-      const P = (e.progress || {})[id]; const n = P ? Object.keys(P.done).length : 0;
+      const P = (e.progress || {})[id]; const n = P && P.v === 2 ? Object.keys(P.done).length : 0, T = G.steps.length;
       return `<div class="card game" style="--c:${G.couleur}">
-        <div class="thumb"><img src="assets/${id}.${id === 'carnaval' ? 'png' : 'svg'}" alt=""><span>${G.emoji}</span></div>
+        <div class="thumb"><img src="assets/${FONDS[fullCfg(id).fond].fichier}" alt=""><span>${G.emoji}</span></div>
         <h3>${G.nom}</h3><p>${G.pitch}</p><p class="small">🎮 ${G.controles}</p>
         <p class="small">🏆 Ton record : <b>${(e.records || {})[id] ?? '—'}</b></p>
         <div class="row"><button class="ghost" onclick="viewPlay('${id}')">▶ Jouer</button>
-        <button onclick="viewBuild('${id}')">${n >= 6 ? '🏆 Mon bilan' : n ? `Continuer (${n}/6)` : '🛠 Construire ce jeu'}</button></div>
-        ${n ? `<div class="bar"><i style="width:${n / 6 * 100}%"></i></div>` : ''}</div>`;
+        <button onclick="viewBuild('${id}')">${n >= T ? '🏆 Mon bilan' : n ? `Continuer (${n}/${T})` : '🛠 Comprendre ce jeu'}</button></div>
+        ${n ? `<div class="bar"><i style="width:${n / T * 100}%"></i></div>` : ''}</div>`;
     }).join('')}</div></main>`;
 }
 
@@ -139,81 +147,129 @@ function viewPlay(id) {
   app().innerHTML = header(`<button class="ghost" onclick="viewHome()">← Accueil</button>`) + `<main class="center">
     <h2>${G.emoji} ${G.nom}</h2><p class="lead">${G.pitch}<br><span class="small">🎮 ${G.controles} · 30 secondes</span></p>
     <canvas id="cv" width="720" height="540" class="stage big"></canvas>
-    <p class="small">Fin de partie : appuie sur <b>ESPACE</b> pour rejouer.</p><div class="row"><button class="ghost" onclick="viewBuild('${id}')">🛠 Construire ce jeu</button></div></main>`;
+    <p class="small">Fin de partie : appuie sur <b>ESPACE</b> pour rejouer.</p><div class="row"><button class="ghost" onclick="viewBuild('${id}')">🛠 Comprendre ce jeu</button></div></main>`;
   makeGame($('#cv'), id, fullCfg(id), { focus: true, record: e.records[id] ?? 0,
     onEnd: s => { if (e.records[id] === undefined || s > e.records[id]) { e.records[id] = s; save(); } envoyer(id, 'partie', s); } });
 }
 
-const KITS = { plage: 'Operation_Plage_propre', carnaval: 'Tambouye_du_Carnaval', arcade: 'Chasse_aux_bonnes_notes' };
 let ST = {};   // état de l'étape en cours
+const OPT = { ralenti: false, repere: false };
+function appliqueOptions() { window.VITESSE = OPT.ralenti ? 0.3 : 1; window.REPERE = OPT.repere; }
+function toggleOpt(k) {
+  OPT[k] = !OPT[k]; appliqueOptions();
+  const b = document.getElementById('opt-' + k); if (b) b.classList.toggle('on', OPT[k]);
+}
+function relancerTout() { games.forEach(g => g.start()); }
+
 function viewBuild(id, i) {
   killGames(); const G = GAMES[id], P = progress(id);
-  me().jeu = id; save();
+  me().jeu = id; save(); appliqueOptions();
   if (i === undefined) i = Math.min(P.step, G.steps.length);
   if (i >= G.steps.length) return viewBilan(id);
-  const step = G.steps[i]; const order = seededOrder(DB.current + id + i, 3);
-  ST = { id, i, step, order, sel: null, ran: false, ok: false, errors: (P.done[i] && P.done[i].errors) || 0, tried: new Set() };
+  const step = G.steps[i]; const order = step.libre ? [0, 1, 2] : seededOrder(DB.current + id + i, 3);
+  ST = { id, i, step, order, sel: null, ran: false, errors: (P.done[i] && P.done[i].errors) || 0, tried: new Set(), compare: false };
   const done = !!P.done[i];
   const dots = G.steps.map((s, k) => `<button class="dot ${P.done[k] ? 'ok' : ''} ${k === i ? 'cur' : ''}" ${k <= P.step ? '' : 'disabled'} onclick="viewBuild('${id}',${k})" title="${esc(s.titre)}">${k + 1}</button>`).join('');
   app().innerHTML = header(`<button class="ghost" onclick="viewHome()">← Accueil</button>`) + `<main>
-    <div class="steps-top" style="--c:${G.couleur}"><div><span class="pill">Séance ${step.seance}</span> <b>${G.emoji} ${G.nom}</b>
-      <a class="kit" href="kits/KIT_${KITS[id]}.sb3" download title="Fonds, lutins et sons, sans le code : à ouvrir dans mBlock">📦 Kit de départ mBlock</a></div><div class="dots">${dots}</div></div>
-    <h2>Étape ${i + 1} : ${step.titre}</h2>
+    <div class="steps-top" style="--c:${G.couleur}"><div><span class="pill">Séance ${step.seance}</span> <b>${G.emoji} ${G.nom}</b></div><div class="dots">${dots}</div></div>
+    <h2>Étape ${i + 1}/${G.steps.length} : ${step.titre}</h2>
     <div class="two">
-      <section class="card"><h3>🎯 Ce que tu dois obtenir</h3><p class="but">${step.but}</p>
-        <canvas id="cvA" width="480" height="360" class="stage"></canvas><p class="small">Lutin à programmer : <b>${step.lutin}</b> · Tu peux tester le modèle (clic, flèches).</p></section>
+      <section class="card"><h3>${step.libre ? '🖼️ Aperçu' : '🎯 Ce que tu dois obtenir'}</h3><p class="but">${step.but}</p>
+        <canvas id="cvA" width="480" height="360" class="stage"></canvas><p class="small">Lutin concerné : <b>${step.lutin}</b> · Tu peux tester le modèle (clic, flèches).</p></section>
       <section class="card"><h3>🕹️ Ton jeu</h3><p class="but" id="tonmsg">Choisis un code ci-dessous puis clique sur <b>▶ Exécuter</b>.</p>
         <canvas id="cvB" width="480" height="360" class="stage"></canvas><div id="fb"></div></section>
     </div>
-    <section class="card"><h3>🧩 Quel code donne ce résultat ? <span class="small">(un seul est le bon)</span></h3>
-      <div class="props">${order.map((k, n) => `<div class="prop" data-k="${k}" onclick="pick(${k})"><div class="plabel">${'ABC'[n]}</div>
-        <div class="stack">${blocks(step.props[k].blocks, G.base, false)}</div></div>`).join('')}</div>
+    <div class="tools card">
+      <span class="small"><b>Outils pour observer :</b></span>
+      <button id="opt-ralenti" class="ghost sm ${OPT.ralenti ? 'on' : ''}" onclick="toggleOpt('ralenti')" title="Tout va 3 fois moins vite">🐢 Ralenti</button>
+      <button id="opt-repere" class="ghost sm ${OPT.repere ? 'on' : ''}" onclick="toggleOpt('repere')" title="Affiche les axes x et y et la position des lutins">📐 Repère x/y</button>
+      <button class="ghost sm" onclick="relancerTout()" title="Recommence le modèle et ton jeu en même temps">🔁 Relancer les deux</button>
+      ${step.libre ? '' : `<button id="btn-cmp" class="ghost sm" onclick="comparer()" disabled title="Disponible après ton premier essai">🔍 Comparer A, B et C</button>`}
+      <span class="small">💡 Survole un bloc pour savoir ce qu'il fait.</span>
+    </div>
+    <section class="card" id="cmp" hidden></section>
+    <section class="card"><h3>🧩 ${step.libre ? 'Quel fond veux-tu ?' : 'Quel code donne ce résultat ?'} <span class="small">${step.libre ? '(tous les choix sont bons)' : '(un seul est le bon)'}</span></h3>
+      <div class="props" id="props"></div>
       <div class="row"><button id="run" class="big" disabled onclick="run()">▶ Exécuter mon choix</button></div>
     </section>
     <section class="card" id="edit" hidden></section>
   </main>`;
-  makeGame($('#cvA'), id, expectedCfg(id, i), {});
+  renderProps(false);
+  const exp = step.libre ? studentCfg(id, i, null) : expectedCfg(id, i);
+  ST.gA = makeGame($('#cvA'), id, exp, {});
   ST.gB = makeGame($('#cvB'), id, studentCfg(id, i, null), {});
-  if (done) { pick(step.props.findIndex(p => p.ok)); run(true); }
+  if (done) { pick(step.libre ? (P.choix?.[i] ?? 0) : step.props.findIndex(p => p.ok)); run(true); }
 }
+function renderProps(montrerDiff) {
+  const { step, order, id } = ST, G = GAMES[id];
+  const bon = step.props.find(p => p.ok);
+  const ref = montrerDiff && !step.libre ? texteBlocs(bon.blocks) : null;
+  $('#props').innerHTML = order.map((k, n) => {
+    const p = step.props[k], cls = ST.sel === k ? (montrerDiff ? (p.ok ? 'good' : 'bad') : 'sel') : (montrerDiff && !p.ok ? 'bad' : (montrerDiff && p.ok ? 'good' : ''));
+    const apercu = step.libre ? `<img class="fondmini" src="assets/${FONDS[p.patch.fond].fichier}" alt="">` : '';
+    const pq = montrerDiff && !p.ok && p.pourquoi ? `<p class="pq">❌ ${p.pourquoi}</p>` : '';
+    return `<div class="prop ${cls}" data-k="${k}" ${montrerDiff ? '' : `onclick="pick(${k})"`}><div class="plabel">${'ABC'[n]}</div>
+      ${apercu}<div class="stack">${blocks(p.blocks, G.base, false, null, p.ok ? null : ref)}</div>${pq}</div>`;
+  }).join('');
+}
+function texteBlocs(list, out = new Set()) { list.forEach(b => { out.add(b.t); if (b.t2) out.add(b.t2); if (b.in) texteBlocs(b.in, out); if (b.in2) texteBlocs(b.in2, out); }); return out; }
 function pick(k) {
   ST.sel = k; document.querySelectorAll('.prop').forEach(d => d.classList.toggle('sel', +d.dataset.k === k));
   $('#run').disabled = false;
+  if (ST.step.libre && ST.gA) { ST.gA.cfg = studentCfg(ST.id, ST.i, ST.step.props[k]); ST.gA.start(); }
 }
 function run(silent) {
   const { id, i, step } = ST, prop = step.props[ST.sel], P = progress(id);
-  ST.gB.cfg = studentCfg(id, i, prop); ST.gB.start(); ST.gB.focus = true;
+  ST.gB.cfg = studentCfg(id, i, prop); ST.gB.start(); ST.gB.focus = true; ST.ran = true;
+  const cmp = $('#btn-cmp'); if (cmp) cmp.disabled = false;
   const letter = 'ABC'[ST.order.indexOf(ST.sel)];
   if (prop.ok) {
-    if (!P.done[i]) { P.done[i] = { errors: ST.errors }; P.step = Math.max(P.step, i + 1); save(); }
+    if (step.libre) { P.choix = P.choix || {}; P.choix[i] = ST.sel; }
+    if (!P.done[i]) { P.done[i] = { errors: ST.errors }; P.step = Math.max(P.step, i + 1); }
+    save();
     const st = Math.max(1, 3 - P.done[i].errors);
-    $('#tonmsg').innerHTML = `Code <b>${letter}</b> exécuté.`;
-    $('#fb').innerHTML = `<div class="fb ok">✅ <b>Bravo !</b> Ton jeu fait la même chose que le modèle. ${'⭐'.repeat(st)}${'☆'.repeat(3 - st)}</div>`;
-    document.querySelectorAll('.prop').forEach(d => { d.classList.toggle('good', +d.dataset.k === ST.sel); d.onclick = null; });
+    $('#tonmsg').innerHTML = step.libre ? `Fond <b>${FONDS[prop.patch.fond].nom}</b> choisi.` : `Code <b>${letter}</b> exécuté.`;
+    $('#fb').innerHTML = step.libre ? `<div class="fb ok">✅ <b>C'est ton décor !</b> Tu pourras en changer en revenant à l'étape 1.</div>`
+      : `<div class="fb ok">✅ <b>Bravo !</b> Ton jeu fait la même chose que le modèle. ${'⭐'.repeat(st)}${'☆'.repeat(3 - st)}
+        <br><span class="small">Regarde les codes A, B, C : les blocs <span class="diffex">entourés en rouge</span> sont ceux qui changent tout.</span></div>`;
+    renderProps(true);
     $('#run').hidden = true;
     showEdit();
   } else {
     if (!ST.tried.has(ST.sel)) { ST.errors++; ST.tried.add(ST.sel); }
     $('#tonmsg').innerHTML = `Code <b>${letter}</b> exécuté.`;
     $('#fb').innerHTML = `<div class="fb ko">👀 <b>Compare les deux jeux.</b> Qu'est-ce qui est différent ?
-      <button class="ghost sm" onclick="this.nextElementSibling.hidden=false;this.remove()">Voir l'explication</button>
+      <div class="indices"><button class="ghost sm" onclick="this.parentNode.nextElementSibling.hidden=false;this.parentNode.remove()">Voir l'explication</button>
+      <button class="ghost sm" onclick="comparer()">🔍 Voir les 3 codes en même temps</button></div>
       <p hidden>❌ ${prop.pourquoi}<br><b>Essaie un autre code.</b></p></div>`;
     document.querySelector(`.prop[data-k="${ST.sel}"]`).classList.add('bad');
   }
 }
+let cmpGames = [];
+function comparer() {
+  const { id, i, step, order } = ST, box = $('#cmp');
+  cmpGames.forEach(g => { g.destroy(); games = games.filter(x => x !== g); }); cmpGames = [];
+  if (ST.compare) { ST.compare = false; box.hidden = true; return; }
+  ST.compare = true; box.hidden = false;
+  box.innerHTML = `<h3>🔍 Les 3 codes en même temps <button class="ghost sm" onclick="comparer()">Fermer</button></h3>
+    <p class="small">Chaque petit écran fait tourner un des codes. Lequel ressemble au modèle ?</p>
+    <div class="cmp3">${order.map((k, n) => `<div><div class="cmplabel">Code ${'ABC'[n]}</div><canvas id="cmp${n}" width="480" height="360" class="stage"></canvas></div>`).join('')}</div>`;
+  order.forEach((k, n) => cmpGames.push(makeGame($('#cmp' + n), id, studentCfg(id, i, step.props[k]), {})));
+  box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
 function showEdit() {
-  const { id, i, step } = ST, G = GAMES[id], P = progress(id), prop = step.props.find(p => p.ok);
+  const { id, i, step } = ST, G = GAMES[id], prop = step.libre ? step.props[ST.sel] : step.props.find(p => p.ok);
   const cfg = studentCfg(id, i, prop);
   const hasP = step.params && Object.keys(step.params).length;
   const last = i === G.steps.length - 1;
   $('#edit').hidden = false;
-  $('#edit').innerHTML = `<h3>✏️ Ton code ${hasP ? '— modifie les valeurs blanches et relance' : ''}</h3>
+  $('#edit').innerHTML = `<h3>✏️ Ton code ${hasP ? '— change les valeurs jaunes et relance' : ''}</h3>
     <div class="two"><div class="stack big">${blocks(prop.blocks, cfg, true, step.params)}</div>
-    <div>${hasP ? `<p>Change un nombre dans les cases blanches, puis <b>Relancer</b> pour voir la différence dans « Ton jeu ».</p>
+    <div>${hasP ? `<p>Change un nombre dans les cases jaunes, puis <b>Relancer</b> pour voir la différence dans « Ton jeu ».</p>
       <ul class="small">${Object.entries(step.params).map(([p, r]) => `<li><b>${r[2]}</b> : entre ${r[0]} et ${r[1]}</li>`).join('')}</ul>
-      <div class="row"><button onclick="applyMods()">🔁 Relancer avec mes valeurs</button><button class="ghost" onclick="resetMods()">Valeurs d'origine</button></div>`
-      : '<p>Pas de valeur à modifier dans cette étape. Observe bien le rôle de chaque bloc.</p>'}
-      <label class="check"><input type="checkbox" ${P.mblock[i] ? 'checked' : ''} onchange="mb(this.checked)"> J'ai retapé ce code dans <b>mBlock</b> et ça marche</label>
+      <div class="row"><button onclick="applyMods()">🔁 Relancer avec mes valeurs</button><button class="ghost" onclick="resetMods()">Valeurs d'origine</button></div>
+      <p class="small">🧪 Défi : essaie une valeur très petite, puis très grande. Qu'est-ce qui change ?</p>`
+      : `<p>${step.libre ? 'Tu peux revenir à cette étape plus tard pour changer de décor.' : 'Pas de valeur à modifier ici. Survole chaque bloc pour revoir son rôle.'}</p>`}
       <div class="row"><button class="big" onclick="viewBuild('${id}',${i + 1})">${last ? '🏆 Voir mon jeu terminé' : 'Étape suivante →'}</button></div></div></div>`;
 }
 function applyMods() {
@@ -225,31 +281,31 @@ function applyMods() {
   });
   if (P.mods.zoneBas !== undefined && P.mods.zoneHaut !== undefined && P.mods.zoneBas >= P.mods.zoneHaut) P.mods.zoneHaut = P.mods.zoneBas + 20;
   save(); ST.gB.cfg = studentCfg(id, i, step.props.find(p => p.ok)); ST.gB.start(); ST.gB.focus = true;
-  $('#fb').innerHTML = `<div class="fb info">🔁 Ton jeu tourne avec tes valeurs. Qu'est-ce qui a changé ?</div>`;
+  $('#fb').innerHTML = `<div class="fb info">🔁 Ton jeu tourne avec tes valeurs ; le modèle garde les valeurs d'origine. Qu'est-ce qui a changé ?</div>`;
 }
 function resetMods() {
   const { id, step } = ST, P = progress(id);
   Object.keys(step.params).forEach(p => delete P.mods[p]); save(); showEdit(); applyMods();
 }
-function mb(v) { progress(ST.id).mblock[ST.i] = v; save(); }
 
 function viewBilan(id) {
-  killGames(); const G = GAMES[id], P = progress(id), e = me(); e.records = e.records || {};
+  killGames(); window.VITESSE = 1; window.REPERE = false;
+  const G = GAMES[id], P = progress(id), e = me(); e.records = e.records || {};
   const stars = G.steps.map((s, k) => P.done[k] ? Math.max(1, 3 - P.done[k].errors) : 0);
-  const tot = stars.reduce((a, b) => a + b, 0);
+  const tot = stars.reduce((a, b) => a + b, 0), max = G.steps.length * 3;
   if (P.sent !== tot) { P.sent = tot; save(); envoyer(id, 'construction', tot, tot); }
   const cfg = studentCfg(id, G.steps.length, null);
   const mods = Object.entries(P.mods);
   app().innerHTML = header(`<button class="ghost" onclick="viewHome()">← Accueil</button>`) + `<main>
     <h2>🏆 ${G.emoji} ${G.nom} : ton jeu est terminé !</h2>
-    <div class="two"><section class="card"><h3>🕹️ Ton jeu (avec tes modifications)</h3>
+    <div class="two"><section class="card"><h3>🕹️ Ton jeu (avec ton décor et tes modifications)</h3>
       <canvas id="cv" width="480" height="360" class="stage"></canvas>
-      <p class="small">Fais-le tester par une autre équipe : notez son score et ce qu'elle en pense.</p></section>
+      <p class="small">Fais-le tester par une autre équipe : notez son score et ce qu'elle en pense. Fin de partie : ESPACE pour rejouer.</p></section>
     <section class="card"><h3>📋 Mon bilan</h3>
       <p><b>${esc(e.prenom)} ${esc(e.initiale)}.</b> · ${esc(e.classe)} · ${new Date().toLocaleDateString('fr-FR')}</p>
-      <table class="tab">${G.steps.map((s, k) => `<tr><td>${k + 1}. ${s.titre}</td><td>${'⭐'.repeat(stars[k])}${'☆'.repeat(3 - stars[k])}</td><td>${P.mblock[k] ? '✅ mBlock' : '—'}</td></tr>`).join('')}</table>
-      <p class="score">Total : <b>${tot} / 18 ⭐</b></p>
-      <p>${mods.length ? '✏️ Mes modifications : ' + mods.map(([k, v]) => `<code>${k} = ${v}</code>`).join(' ') : 'Aucune valeur modifiée.'}</p>
+      <table class="tab">${G.steps.map((s, k) => `<tr><td>${k + 1}. ${s.titre}</td><td>${'⭐'.repeat(stars[k])}${'☆'.repeat(3 - stars[k])}</td></tr>`).join('')}</table>
+      <p class="score">Total : <b>${tot} / ${max} ⭐</b></p>
+      <p>🖼️ Décor : <b>${FONDS[cfg.fond]?.nom || '—'}</b> · ${mods.length ? '✏️ Mes modifications : ' + mods.map(([k, v]) => `<code>${k} = ${v}</code>`).join(' ') : 'Aucune valeur modifiée.'}</p>
       <h4>🔄 Test croisé (par l'autre équipe)</h4>
       <div class="test"><label>Score obtenu <input type="number" id="ts" value="${P.test?.score ?? ''}"></label>
         <label>Le jeu marche ? <select id="tm"><option></option><option ${P.test?.marche === 'oui' ? 'selected' : ''}>oui</option><option ${P.test?.marche === 'presque' ? 'selected' : ''}>presque</option><option ${P.test?.marche === 'non' ? 'selected' : ''}>non</option></select></label>
@@ -277,7 +333,7 @@ async function viewClassement(onglet = 'classes') {
   const med = i => ['🥇', '🥈', '🥉'][i] || (i + 1);
   let h = '';
   if (onglet === 'classes') {
-    h = `<p class="small">Points = total des étoiles gagnées en construisant les jeux (3 ⭐ par étape réussie du premier coup).</p>
+    h = `<p class="small">Points = total des étoiles gagnées en comprenant les jeux (3 ⭐ par étape réussie du premier coup).</p>
       <table class="tab"><tr><th></th><th>Classe</th><th>⭐ Étoiles</th><th>Joueurs</th><th>⭐ / joueur</th><th>Meilleur score</th></tr>
       ${d.classes.map((c, i) => `<tr class="${e && c.classe === e.classe ? 'moi' : ''}"><td>${med(i)}</td><td><b>${esc(c.classe)}</b></td><td>${c.etoiles}</td><td>${c.joueurs}</td><td>${c.moyenne}</td><td>${c.meilleur ?? '—'}</td></tr>`).join('') || '<tr><td colspan="6">Pas encore de score.</td></tr>'}</table>`;
   } else if (onglet === 'records') {

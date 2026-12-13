@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360" viewBox="0 0 480 360">
+<defs><linearGradient id="ciel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6ec6ff"/><stop offset="1" stop-color="#c8ecff"/></linearGradient></defs>
+<rect width="480" height="125" fill="url(#ciel)"/>
+<circle cx="400" cy="45" r="26" fill="#ffd54f"/>
+<path d="M0 115 Q60 95 120 112 T240 108 T360 112 T480 104 V125 H0Z" fill="#2e7d32"/>
+<rect y="122" width="480" height="80" fill="#1e88e5"/>
+<path d="M0 140 q20 -8 40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0" stroke="#90caf9" stroke-width="3" fill="none"/>
+<path d="M0 170 q20 -8 40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0" stroke="#90caf9" stroke-width="3" fill="none"/>
+<path d="M0 200 Q120 186 240 198 T480 194 V360 H0Z" fill="#f3dfa2"/>
+<path d="M0 198 Q120 184 240 196 T480 192" stroke="#ffffff" stroke-width="4" fill="none" opacity="0.8"/>
+<g fill="#e0c47c"><circle cx="60" cy="260" r="3"/><circle cx="200" cy="300" r="3"/><circle cx="330" cy="250" r="3"/><circle cx="420" cy="320" r="3"/><circle cx="130" cy="335" r="3"/></g>
+<text x="300" y="25" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="bold" font-size="20" fill="#0d47a1">Opération Plage propre</text>
+</svg>
