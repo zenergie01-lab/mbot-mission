@@ -67,3 +67,23 @@ Le bouton violet **💬 Ton avis** (en bas à gauche) ouvre un formulaire :
 Les avis sont enregistrés dans la table `mbot.avis` de Supabase, via le relais `/api/rpc` (fonction `mbot_avis`). Ils ne sont pas lisibles depuis le jeu.
 
 **Lire les avis** : Supabase Studio → Table Editor → schéma `mbot` → `avis`, ou les requêtes en fin de `supabase/mbot_mission_v3_avis.sql`.
+
+## 🕵️ Le Hacker du Village (jeu de rôle en ligne, type loup-garou)
+
+Page : **/village** (`village.html`). Jeu de classe sur l'identité numérique et les fausses informations :
+un ou plusieurs hackers piratent des comptes et publient de faux messages, les analystes vérifient les signatures
+et les adresses IP, les administrateurs protègent par double authentification, la classe vote.
+
+- **Mode « Un poste »** : 4 à 10 joueurs autour d'un ordinateur, sans réseau.
+- **Mode « En ligne »** : l'écran du prof (projeté) crée la partie et affiche un code à 4 caractères ;
+  4 à 30 élèves rejoignent depuis n'importe quel poste ou tablette connecté à Internet. Plus besoin que les postes
+  se voient sur le réseau du collège (problème rencontré avec PairDrop et avec le relais local).
+- Rafraîchir la page ne fait pas perdre la partie (bouton « Reprendre » / « Revenir dans le village »).
+- Rôles : 1 hacker (2 dès 8 joueurs, 3 dès 14, 4 dès 20) ; 2 analystes et 2 administrateurs dès 14 joueurs.
+
+**Installation (une fois)** : coller `supabase/village_hacker.sql` dans Supabase Studio > SQL Editor > Run.
+Le relais `api/village.js` réutilise `SUPABASE_URL` et `SUPABASE_ANON_KEY` ; `vercel.json` redirige
+`/api/ping` et `/api/room/CODE/OP` vers lui (mêmes routes que `relais-classe.js`, la page marche donc aussi en local).
+
+**Données** : prénom ou pseudo + contenu de la partie, dans la table `village.salles` (illisible depuis l'API),
+effacée automatiquement 6 heures après la dernière action. Pas de nom de famille, pas d'e-mail, pas d'IP réelle.
