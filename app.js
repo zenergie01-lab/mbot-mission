@@ -65,8 +65,10 @@ function fmt(t, cfg, editable, params) {
   let s = esc(t);
   s = s.replace(/\{(\w+)\}/g, (_, p) => {
     const r = (params && params[p]) || [-999, 999];
+    if (r[0] === 'texte') return editable ? `<input class="pin txt" type="text" data-p="${p}" maxlength="${r[2]}" value="${esc(cfg[p])}" title="${esc(r[1])}">`
+      : `<span class="val">${esc(cfg[p])}</span>`;
     return editable ? `<input class="pin" type="number" step="any" data-p="${p}" min="${r[0]}" max="${r[1]}" value="${cfg[p]}" title="${esc(r[2] || '')}">`
-      : `<span class="val">${cfg[p]}</span>`;
+      : `<span class="val">${esc(cfg[p])}</span>`;
   });
   s = s.replace(/\(\((.*?)\)\)/g, '<span class="val">$1</span>');
   s = s.replace(/\[\[(.*?)\]\]/g, '<span class="rep">$1</span>');
@@ -136,28 +138,37 @@ function viewHome() {
         <div class="thumb"><img src="assets/${FONDS[fullCfg(id).fond].fichier}" alt=""><span>${G.emoji}</span></div>
         <h3>${G.nom}</h3><p>${G.pitch}</p><p class="small">🎮 ${G.controles}</p>
         <p class="small">🏆 Ton record : <b>${(e.records || {})[id] ?? '—'}</b></p>
+        ${P && P.v === 2 && P.valide ? `<p class="monjeu">⭐ Ton jeu : <b>« ${esc(P.titre)} »</b> <button class="sm" onclick="viewMonJeu('${id}')">▶ Y jouer</button></p>` : ''}
         <div class="row"><button class="ghost" onclick="viewPlay('${id}')">▶ Jouer</button>
         <button onclick="viewBuild('${id}')">${n >= T ? '🏆 Mon bilan' : n ? `Continuer (${n}/${T})` : '🛠 Comprendre ce jeu'}</button></div>
         ${n ? `<div class="bar"><i style="width:${n / T * 100}%"></i></div>` : ''}</div>`;
     }).join('')}</div></main>`;
 }
 
+function noticeHTML(lignes) {
+  const t = ['🎯', '➕', '➖', '🎮', '⏱️'];
+  return `<ol class="notice">${lignes.map((l, i) => `<li><span>${t[i] || '•'}</span>${esc(l)}</li>`).join('')}</ol>`;
+}
 function viewPlay(id) {
-  killGames(); const G = GAMES[id], e = me(); e.records = e.records || {};
-  app().innerHTML = header(`<button class="ghost" onclick="viewHome()">← Accueil</button>`) + `<main class="center">
-    <h2>${G.emoji} ${G.nom}</h2><p class="lead">${G.pitch}<br><span class="small">🎮 ${G.controles} · 30 secondes</span></p>
-    <canvas id="cv" width="720" height="540" class="stage big"></canvas>
-    <p class="small">Fin de partie : appuie sur <b>ESPACE</b> pour rejouer.</p><div class="row"><button class="ghost" onclick="viewBuild('${id}')">🛠 Comprendre ce jeu</button></div></main>`;
-  makeGame($('#cv'), id, fullCfg(id), { focus: true, record: e.records[id] ?? 0,
+  killGames(); window.VITESSE = 1; window.REPERE = false;
+  const G = GAMES[id], e = me(); e.records = e.records || {};
+  const cfg = { ...G.base }; G.steps.forEach(s => { if (!s.libre) Object.assign(cfg, s.props.find(p => p.ok).patch); });
+  app().innerHTML = header(`<button class="ghost" onclick="viewHome()">← Accueil</button>`) + `<main>
+    <h2>${G.emoji} ${G.nom}</h2>
+    <div class="jouer"><canvas id="cv" width="720" height="540" class="stage big"></canvas>
+      <aside class="card"><h3>📜 Notice du jeu</h3>${noticeHTML(noticeAuto(id, cfg))}
+        <p class="small">Clique d'abord sur le jeu pour l'activer.</p>
+        <div class="row"><button onclick="viewBuild('${id}')">🛠 Comprendre ce jeu</button></div></aside></div></main>`;
+  makeGame($('#cv'), id, cfg, { focus: true, record: e.records[id] ?? 0,
     onEnd: s => { if (e.records[id] === undefined || s > e.records[id]) { e.records[id] = s; save(); } envoyer(id, 'partie', s); } });
 }
 
 let ST = {};   // état de l'étape en cours
-const OPT = { ralenti: false, repere: false };
+const OPT = { ralenti: false, repere: true };
 function appliqueOptions() { window.VITESSE = OPT.ralenti ? 0.3 : 1; window.REPERE = OPT.repere; }
 function toggleOpt(k) {
   OPT[k] = !OPT[k]; appliqueOptions();
-  const b = document.getElementById('opt-' + k); if (b) b.classList.toggle('on', OPT[k]);
+  const b = document.getElementById('opt-' + k); if (b) { b.classList.toggle('on', OPT[k]); if (k === 'repere') b.textContent = OPT.repere ? '📐 Masquer le repère x/y' : '📐 Afficher le repère x/y'; }
 }
 function relancerTout() { games.forEach(g => g.start()); }
 
@@ -182,13 +193,14 @@ function viewBuild(id, i) {
     <div class="tools card">
       <span class="small"><b>Outils pour observer :</b></span>
       <button id="opt-ralenti" class="ghost sm ${OPT.ralenti ? 'on' : ''}" onclick="toggleOpt('ralenti')" title="Tout va 3 fois moins vite">🐢 Ralenti</button>
-      <button id="opt-repere" class="ghost sm ${OPT.repere ? 'on' : ''}" onclick="toggleOpt('repere')" title="Affiche les axes x et y et la position des lutins">📐 Repère x/y</button>
+      <button id="opt-repere" class="ghost sm ${OPT.repere ? 'on' : ''}" onclick="toggleOpt('repere')" title="Axes x et y, et position des lutins">${OPT.repere ? '📐 Masquer le repère x/y' : '📐 Afficher le repère x/y'}</button>
       <button class="ghost sm" onclick="relancerTout()" title="Recommence le modèle et ton jeu en même temps">🔁 Relancer les deux</button>
       ${step.libre ? '' : `<button id="btn-cmp" class="ghost sm" onclick="comparer()" disabled title="Disponible après ton premier essai">🔍 Comparer A, B et C</button>`}
       <span class="small">💡 Survole un bloc pour savoir ce qu'il fait.</span>
     </div>
     <section class="card" id="cmp" hidden></section>
-    <section class="card"><h3>🧩 ${step.libre ? 'Quel fond veux-tu ?' : 'Quel code donne ce résultat ?'} <span class="small">${step.libre ? '(tous les choix sont bons)' : '(un seul est le bon)'}</span></h3>
+    <section class="card"><h3>🧩 ${step.libre ? (step.props[0].patch.fond ? 'Quel fond veux-tu ?' : 'Quels lutins veux-tu ?') : 'Quel code donne ce résultat ?'} <span class="small">${step.libre ? '(tous les choix sont bons)' : '(un seul est le bon)'}</span></h3>
+      ${step.aide ? `<div class="aide">${step.aide}</div>` : ''}
       <div class="props" id="props"></div>
       <div class="row"><button id="run" class="big" disabled onclick="run()">▶ Exécuter mon choix</button></div>
     </section>
@@ -206,11 +218,18 @@ function renderProps(montrerDiff) {
   const ref = montrerDiff && !step.libre ? texteBlocs(bon.blocks) : null;
   $('#props').innerHTML = order.map((k, n) => {
     const p = step.props[k], cls = ST.sel === k ? (montrerDiff ? (p.ok ? 'good' : 'bad') : 'sel') : (montrerDiff && !p.ok ? 'bad' : (montrerDiff && p.ok ? 'good' : ''));
-    const apercu = step.libre ? `<img class="fondmini" src="assets/${FONDS[p.patch.fond].fichier}" alt="">` : '';
+    const apercu = !step.libre ? '' : p.patch.fond ? `<img class="fondmini" src="assets/${FONDS[p.patch.fond].fichier}" alt="">`
+      : `<div class="packmini">${imagesPack(id, p.patch.lutins).map(n => `<img src="assets/${n}.svg" alt="">`).join('')}</div><div class="packnom">${PACKS[id][p.patch.lutins].nom}</div>`;
     const pq = montrerDiff && !p.ok && p.pourquoi ? `<p class="pq">❌ ${p.pourquoi}</p>` : '';
     return `<div class="prop ${cls}" data-k="${k}" ${montrerDiff ? '' : `onclick="pick(${k})"`}><div class="plabel">${'ABC'[n]}</div>
       ${apercu}<div class="stack">${blocks(p.blocks, G.base, false, null, p.ok ? null : ref)}</div>${pq}</div>`;
   }).join('');
+}
+function imagesPack(jeu, k) {
+  const p = PACKS[jeu][k];
+  if (jeu === 'plage') return [p.filet, ...p.dechets, p.protege];
+  if (jeu === 'carnaval') return p.notes;
+  return [p.joueur[0], p.bonnes[0], p.mauvaises[0], p.remarques[0]];
 }
 function texteBlocs(list, out = new Set()) { list.forEach(b => { out.add(b.t); if (b.t2) out.add(b.t2); if (b.in) texteBlocs(b.in, out); if (b.in2) texteBlocs(b.in2, out); }); return out; }
 function pick(k) {
@@ -228,8 +247,8 @@ function run(silent) {
     if (!P.done[i]) { P.done[i] = { errors: ST.errors }; P.step = Math.max(P.step, i + 1); }
     save();
     const st = Math.max(1, 3 - P.done[i].errors);
-    $('#tonmsg').innerHTML = step.libre ? `Fond <b>${FONDS[prop.patch.fond].nom}</b> choisi.` : `Code <b>${letter}</b> exécuté.`;
-    $('#fb').innerHTML = step.libre ? `<div class="fb ok">✅ <b>C'est ton décor !</b> Tu pourras en changer en revenant à l'étape 1.</div>`
+    $('#tonmsg').innerHTML = !step.libre ? `Code <b>${letter}</b> exécuté.` : prop.patch.fond ? `Fond <b>${FONDS[prop.patch.fond].nom}</b> choisi.` : `Lutins <b>${PACKS[id][prop.patch.lutins].nom}</b> choisis.`;
+    $('#fb').innerHTML = step.libre ? `<div class="fb ok">✅ <b>${prop.patch.fond ? 'C\'est ton décor !' : 'Ce sont tes lutins !'}</b> Tu pourras changer en revenant à cette étape. À la fin, on vérifiera que tout va bien avec le titre de ton jeu.</div>`
       : `<div class="fb ok">✅ <b>Bravo !</b> Ton jeu fait la même chose que le modèle. ${'⭐'.repeat(st)}${'☆'.repeat(3 - st)}
         <br><span class="small">Regarde les codes A, B, C : les blocs <span class="diffex">entourés en rouge</span> sont ceux qui changent tout.</span></div>`;
     renderProps(true);
@@ -263,19 +282,21 @@ function showEdit() {
   const hasP = step.params && Object.keys(step.params).length;
   const last = i === G.steps.length - 1;
   $('#edit').hidden = false;
-  $('#edit').innerHTML = `<h3>✏️ Ton code ${hasP ? '— change les valeurs jaunes et relance' : ''}</h3>
+  $('#edit').innerHTML = `<h3>✏️ Ton code ${hasP ? '— change les valeurs et les textes jaunes, puis relance' : ''}</h3>
     <div class="two"><div class="stack big">${blocks(prop.blocks, cfg, true, step.params)}</div>
-    <div>${hasP ? `<p>Change un nombre dans les cases jaunes, puis <b>Relancer</b> pour voir la différence dans « Ton jeu ».</p>
-      <ul class="small">${Object.entries(step.params).map(([p, r]) => `<li><b>${r[2]}</b> : entre ${r[0]} et ${r[1]}</li>`).join('')}</ul>
+    <div>${hasP ? `<p>Change un nombre ou un texte dans les cases jaunes, puis <b>Relancer</b> pour voir la différence dans « Ton jeu ».</p>
+      <ul class="small">${Object.entries(step.params).map(([p, r]) => r[0] === 'texte' ? `<li><b>${r[1]}</b> : texte libre (${r[2]} caractères max)</li>` : `<li><b>${r[2]}</b> : entre ${r[0]} et ${r[1]}</li>`).join('')}</ul>
       <div class="row"><button onclick="applyMods()">🔁 Relancer avec mes valeurs</button><button class="ghost" onclick="resetMods()">Valeurs d'origine</button></div>
       <p class="small">🧪 Défi : essaie une valeur très petite, puis très grande. Qu'est-ce qui change ?</p>`
-      : `<p>${step.libre ? 'Tu peux revenir à cette étape plus tard pour changer de décor.' : 'Pas de valeur à modifier ici. Survole chaque bloc pour revoir son rôle.'}</p>`}
+      : `<p>${step.libre ? 'Tu peux revenir à cette étape plus tard pour changer.' : 'Pas de valeur à modifier ici. Survole chaque bloc pour revoir son rôle.'}</p>`}
       <div class="row"><button class="big" onclick="viewBuild('${id}',${i + 1})">${last ? '🏆 Voir mon jeu terminé' : 'Étape suivante →'}</button></div></div></div>`;
 }
 function applyMods() {
   const { id, i, step } = ST, P = progress(id);
   document.querySelectorAll('#edit .pin').forEach(inp => {
-    const r = step.params[inp.dataset.p]; let v = parseFloat(inp.value);
+    const r = step.params[inp.dataset.p];
+    if (r[0] === 'texte') { const t = inp.value.replace(/\s+/g, ' ').trim().slice(0, r[2]) || GAMES[id].base[inp.dataset.p]; inp.value = t; P.mods[inp.dataset.p] = t; return; }
+    let v = parseFloat(inp.value);
     if (isNaN(v)) v = GAMES[id].base[inp.dataset.p];
     v = Math.max(r[0], Math.min(r[1], v)); inp.value = v; P.mods[inp.dataset.p] = v;
   });
@@ -313,8 +334,76 @@ function viewBilan(id) {
         <label class="wide">Un bug ou une idée d'amélioration <input id="tc" maxlength="120" value="${esc(P.test?.com ?? '')}"></label>
         <button onclick="saveTest('${id}')">Enregistrer le test</button></div>
       <p class="small">📸 Montre cet écran au professeur.</p>
-      <div class="row"><button class="ghost" onclick="viewBuild('${id}',0)">Revoir les étapes</button></div></section></div></main>`;
+      <div class="row"><button class="ghost" onclick="viewBuild('${id}',0)">Revoir les étapes</button></div></section></div>
+    <section class="card perso">
+      <h3>🏷️ Dernière étape : donne un titre à ton jeu et écris sa notice</h3>
+      <p class="small">La notice est pré-remplie avec les valeurs de TON code. Adapte-la avec tes mots, puis vérifie que tout est cohérent avant de valider.</p>
+      <label class="titre">Titre de ton jeu<input id="jtitre" maxlength="40" value="${esc(P.titre || '')}" placeholder="ex. Les gardiens de la plage"></label>
+      <div class="lignes">${(P.notice || noticeAuto(id, cfg)).map((l, i) => `<label>${['🎯 But', '➕ Comment gagner', '➖ Comment perdre', '🎮 Maniement', '⏱️ Fin de partie'][i]}
+        <input class="nligne" maxlength="140" value="${esc(l)}"></label>`).join('')}</div>
+      <div class="row"><button class="ghost" onclick="noticeParDefaut('${id}')">↺ Notice d'après mon code</button>
+        <button onclick="verifier('${id}')">🔍 Vérifier la cohérence</button>
+        <button class="big" onclick="validerJeu('${id}')">✅ Valider mon jeu</button></div>
+      <div id="verif"></div>
+    </section></main>`;
   makeGame($('#cv'), id, cfg, { focus: true, record: e.records[id] ?? 0 });
+  if (P.titre) verifier(id);
+}
+const sansAccent = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+function lireNotice() { return [...document.querySelectorAll('.nligne')].map(i => i.value.replace(/\s+/g, ' ').trim()); }
+function noticeParDefaut(id) {
+  const cfg = studentCfg(id, GAMES[id].steps.length, null);
+  noticeAuto(id, cfg).forEach((l, i) => { document.querySelectorAll('.nligne')[i].value = l; });
+  verifier(id);
+}
+function analyse(id) {
+  const G = GAMES[id], cfg = studentCfg(id, G.steps.length, null);
+  const titre = $('#jtitre').value.trim(), notice = lireNotice();
+  const fondT = FOND_THEME[cfg.fond], pack = PACKS[id][cfg.lutins], packT = pack.theme;
+  const out = [], T = k => THEMES[k].nom;
+  // 1. décor et lutins
+  if (fondT === 'arcade' || fondT === packT) out.push(['ok', `Ton décor <b>${FONDS[cfg.fond].nom}</b> et tes lutins <b>${pack.nom}</b> vont bien ensemble.`]);
+  else out.push(['warn', `Ton décor <b>${FONDS[cfg.fond].nom}</b> évoque ${T(fondT)}, mais tes lutins <b>${pack.nom}</b> évoquent ${T(packT)} : ils ne racontent pas la même histoire.
+    <button class="ghost sm" onclick="viewBuild('${id}',0)">Changer le décor</button> <button class="ghost sm" onclick="viewBuild('${id}',1)">Changer les lutins</button> (ou garde ce mélange si c'est voulu !)`]);
+  // 2. titre
+  const tn = sansAccent(titre);
+  const trouves = Object.keys(THEMES).filter(k => THEMES[k].mots.some(m => tn.includes(m)));
+  if (titre.length < 3) out.push(['warn', 'Ton jeu n\'a pas encore de titre (3 caractères minimum).']);
+  else if (trouves.includes(packT) || trouves.includes(fondT)) out.push(['ok', `Ton titre « ${esc(titre)} » parle de ${T(trouves.includes(packT) ? packT : fondT)}, comme ton jeu.`]);
+  else if (trouves.length) out.push(['warn', `Ton titre parle de ${trouves.map(T).join(' et ')}, mais ton jeu montre ${T(packT)}. Change le titre, ou change tes lutins / ton décor.`]);
+  else out.push(['info', `Ton titre ne dit pas de quoi parle le jeu. Idée : ajoute un mot comme « ${THEMES[packT].exemples.join(' », « ')} ».`]);
+  // 3. notice : lignes remplies et chiffres fidèles au code
+  if (notice.some(l => l.length < 5)) out.push(['warn', 'Une ligne de la notice est vide ou trop courte.']);
+  const txt = notice.join(' ').replace(/−/g, '-');
+  for (const [nom, v] of chiffresCles(id, cfg)) {
+    const ok = txt.includes(String(v)) || (v < 0 && new RegExp('(^|[^0-9])' + Math.abs(v) + '([^0-9]|$)').test(txt) && /perd|moins|retir|enl/.test(sansAccent(txt)));
+    out.push(ok ? ['ok', `La notice indique bien ${nom} (${v}).`] : ['warn', `La notice ne donne pas ${nom} : dans ton code, c'est <b>${v}</b>.`]);
+  }
+  return out;
+}
+function verifier(id) {
+  const res = analyse(id), nb = res.filter(r => r[0] === 'warn').length;
+  $('#verif').innerHTML = `<ul class="verif">${res.map(([t, m]) => `<li class="${t}">${{ ok: '✅', warn: '⚠️', info: '💡' }[t]} ${m}</li>`).join('')}</ul>
+    <p class="${nb ? 'small' : 'fb ok'}">${nb ? `${nb} point(s) à revoir avant de valider.` : '🎉 Tout est cohérent : ton jeu est prêt !'}</p>`;
+  return nb;
+}
+function validerJeu(id) {
+  const P = progress(id), nb = verifier(id);
+  if (nb && !confirm(`Il reste ${nb} point(s) à revoir. Valider quand même ?`)) return;
+  P.titre = $('#jtitre').value.trim() || GAMES[id].nom; P.notice = lireNotice(); P.valide = true; save();
+  $('#verif').insertAdjacentHTML('beforeend', `<div class="fb ok">✅ Jeu validé ! <button onclick="viewMonJeu('${id}')">▶ Jouer à « ${esc(P.titre)} »</button></div>`);
+}
+function viewMonJeu(id) {
+  killGames(); window.VITESSE = 1; window.REPERE = false;
+  const G = GAMES[id], P = progress(id), cfg = studentCfg(id, G.steps.length, null);
+  P.recordPerso = P.recordPerso || 0;
+  app().innerHTML = header(`<button class="ghost" onclick="viewHome()">← Accueil</button>`) + `<main>
+    <h2>⭐ ${esc(P.titre || G.nom)} <span class="small">— le jeu de ${esc(me().prenom)} ${esc(me().initiale)}. (${esc(me().classe)})</span></h2>
+    <div class="jouer"><canvas id="cv" width="720" height="540" class="stage big"></canvas>
+      <aside class="card"><h3>📜 Notice</h3>${noticeHTML(P.notice || noticeAuto(id, cfg))}
+        <p class="small">Clique d'abord sur le jeu pour l'activer.</p>
+        <div class="row"><button class="ghost" onclick="viewBilan('${id}')">✏️ Modifier titre et notice</button></div></aside></div></main>`;
+  makeGame($('#cv'), id, cfg, { focus: true, record: P.recordPerso, onEnd: sc => { if (sc > P.recordPerso) { P.recordPerso = sc; save(); } } });
 }
 function saveTest(id) {
   progress(id).test = { score: $('#ts').value, marche: $('#tm').value, diff: $('#td').value, com: $('#tc').value }; save();

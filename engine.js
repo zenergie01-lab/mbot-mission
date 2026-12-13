@@ -1,6 +1,7 @@
 /* Moteur des 3 jeux : le comportement dépend de l'objet cfg (le "code" choisi). */
 const IMG = {};
-const IMG_NAMES = ['epuisette','sac','canette','bouteille','tortue','tambour','grosse','chacha',
+const IMG_NAMES = ['poisson','aimant','debris1','debris2','debris3','astronaute','etoile1','etoile2','etoile3','ballon1','ballon2','ballon3',
+  'astro_content','astro_decu','meteor','comete','panier','panier_decu','fruit1','fruit2','fruit3','caillou','guepe','epuisette','sac','canette','bouteille','tortue','tambour','grosse','chacha',
   'note1','note2','note3','eleve_content','eleve_decu','n20','n18','n16','n4','n2','n6','r1','r2','r3'];
 function loadImages() {
   const liste = IMG_NAMES.map(n => [n, 'assets/' + n + '.svg'])
@@ -44,7 +45,11 @@ const rndi = (a, b) => Math.floor(a + Math.random() * (b - a + 1));
 const SIZES = { epuisette: [70, 110], sac: [44, 50], canette: [30, 50], bouteille: [28, 60], tortue: [70, 50],
   tambour: [80, 70], grosse: [90, 90], chacha: [80, 80], note1: [44, 44], note2: [44, 44], note3: [44, 44],
   eleve_content: [60, 84], eleve_decu: [60, 84], n20: [64, 46], n18: [64, 46], n16: [64, 46], n4: [64, 46], n2: [64, 46], n6: [64, 46],
-  r1: [92, 40], r2: [92, 40], r3: [92, 40] };
+  r1: [92, 40], r2: [92, 40], r3: [92, 40],
+  poisson: [70, 50], aimant: [70, 110], debris1: [44, 50], debris2: [30, 50], debris3: [28, 60], astronaute: [70, 50],
+  etoile1: [44, 44], etoile2: [44, 44], etoile3: [44, 44], ballon1: [44, 44], ballon2: [44, 44], ballon3: [44, 44],
+  astro_content: [60, 84], astro_decu: [60, 84], meteor: [64, 46], comete: [92, 40], panier: [60, 84], panier_decu: [60, 84],
+  fruit1: [44, 44], fruit2: [44, 44], fruit3: [44, 44], caillou: [64, 46], guepe: [92, 40] };
 function hit(s, x, y) { const [w, h] = SIZES[s.img]; const k = (s.size || 100) / 100; return Math.abs(x - s.x) < w * k / 2 && Math.abs(y - s.y) < h * k / 2; }
 function overlap(a, b) {
   const [wa, ha] = SIZES[a.img], [wb, hb] = SIZES[b.img];
@@ -84,6 +89,7 @@ class Game {
     const c = this.cfg;
     this.temps = c.chrono === 'ok' || c.chrono === 'never' ? c.duree : (c.chrono === 'instant' ? 0 : null);
     this.nextSec = 1;
+    this.pk = PACKS[this.type][c.lutins] || Object.values(PACKS[this.type])[0];
     this['init_' + this.type]();
     if (c.chrono === 'instant') this.finish();
     if (!this.running) { this.running = true; this.last = performance.now(); this.acc = 0; this.loop(); }
@@ -110,17 +116,17 @@ class Game {
 
   /* ===================== PLAGE PROPRE ===================== */
   init_plage() {
-    this.net = { img: 'epuisette', x: 0, y: 0 };
-    this.dechet = { img: 'sac', x: 60, y: -80 }; this.dTimer = 0;
-    this.tortue = { img: 'tortue', x: -230, y: rnd(-150, -60) };
+    this.net = { img: this.pk.filet, x: 0, y: 0 };
+    this.dechet = { img: this.pk.dechets[0], x: 60, y: -80 }; this.dTimer = 0;
+    this.tortue = { img: this.pk.protege, x: -230, y: rnd(-150, -60) };
     this.cosIdx = 0;
     if (this.cfg.dechet === 'random') this.placeDechet();
     this.netOnce = false;
     const ns = this.cfg.netStart;
     if (ns === 'coin') { this.net.x = 200; this.net.y = 140; }
   }
-  placeDechet() { const L = ['sac', 'canette', 'bouteille'], c = this.cfg.costume;
-    this.dechet.img = c === 'random' ? L[rndi(0, 2)] : c === 'suivant' ? L[this.cosIdx++ % 3] : 'sac'; this.dechet.x = rndi(-200, 200); this.dechet.y = rndi(-150, 40); }
+  placeDechet() { const L = this.pk.dechets, c = this.cfg.costume;
+    this.dechet.img = c === 'random' ? L[rndi(0, 2)] : c === 'suivant' ? L[this.cosIdx++ % 3] : L[0]; this.dechet.x = rndi(-200, 200); this.dechet.y = rndi(-150, 40); }
   step_plage() {
     const c = this.cfg;
     if (c.epuisette === 'follow') { this.net.x = this.mouse.x; this.net.y = this.mouse.y; }
@@ -129,7 +135,7 @@ class Game {
     if (c.dechet === 'random') { this.dTimer += 1 / 30; if (this.dTimer >= Math.max(c.attente, 0)) { this.dTimer = 0; this.placeDechet(); } }
     else if (c.dechet === 'mouse') { this.dechet.x = this.mouse.x; this.dechet.y = this.mouse.y; }
     const T = this.tortue;
-    if (c.tortue === 'ok') { T.x += c.vitesseTortue; if (T.x > 230) { T.x = -230; T.y = rnd(-150, -60); } if (T.x < -250) T.x = 230; }
+    if (c.tortue === 'ok') { T.x += c.vitesseTortue; if (T.x > c.limiteTortue) { T.x = -230; T.y = rnd(-150, -60); } if (T.x < -250) T.x = 230; }
     else if (c.tortue === 'noIf') { T.x += c.vitesseTortue; T.x = fenceX(T); }
     else if (c.tortue === 'up') { T.y += 3; T.y = fenceY(T); }
   }
@@ -142,7 +148,7 @@ class Game {
       return;
     }
     if (c.tortue && c.tortue !== 'none' && hit(this.tortue, x, y)) {
-      if (c.clicTortue === 'ok') { this.add(c.pointsTortue); SON.oups(); this.say(this.tortue, 'Aïe ! Pas moi !', 0.6); }
+      if (c.clicTortue === 'ok') { this.add(c.pointsTortue); SON.oups(); this.say(this.tortue, c.msgProtege, 0.6); }
       else if (c.clicTortue === 'plus') { this.add(2); SON.pop(); }
       else if (c.clicTortue === 'reset') { this.score = 0; SON.oups(); }
     }
@@ -160,7 +166,7 @@ class Game {
   init_carnaval() {
     this.inst = [['tambour', 'tambour'], ['grosse', 'grosse'], ['chacha', 'chacha']].map(([img, son], i) =>
       ({ img, son, x: -150 + 150 * i, y: -145, size: 100, until: 0 }));
-    this.notes = [1, 2, 3].map(i => ({ img: 'note' + i, lane: i - 1, x: -150 + 150 * (i - 1), y: 170, vis: false, wait: this.attenteNote(true), moved: false }));
+    this.notes = [1, 2, 3].map(i => ({ img: this.pk.notes[i - 1], lane: i - 1, x: -150 + 150 * (i - 1), y: 170, vis: false, wait: this.attenteNote(true), moved: false }));
     if (this.cfg.son === 'flag') this.inst.forEach((s, i) => setTimeout(() => this.jouer(i), 300 * i));
   }
   attenteNote(debut) {
@@ -198,7 +204,7 @@ class Game {
       const ok = c.clicNote === 'and' ? (y0 > c.zoneBas && y0 < c.zoneHaut)
         : c.clicNote === 'or' ? (y0 > c.zoneBas || y0 < c.zoneHaut) : (y0 > c.zoneBas && y0 !== 999);
       if (ok) {
-        this.add(1);
+        this.add(1); if (c.msgBravo) this.say(s, c.msgBravo, 0.4);
         const cible = c.toucheNote === 'wrongLane' ? this.notes[(i + 1) % 3] : n;
         if (c.toucheNote === 'ok' || c.toucheNote === 'wrongLane') { cible.vis = false; cible.wait = this.attenteNote(); }
       } else if (c.penalite === 'moins') { this.add(-1); SON.oups(); }
@@ -219,19 +225,19 @@ class Game {
   /* ===================== ARCADE : BONNES NOTES ===================== */
   init_arcade() {
     const d = this.cfg.depart, pos = { bas: [0, -140], haut: [0, 140], gauche: [-140, 0] }[d] || [0, 0];
-    this.el = { img: 'eleve_content', x: pos[0], y: pos[1], size: 100, until: 0 };
+    this.el = { img: this.pk.joueur[0], x: pos[0], y: pos[1], size: 100, until: 0 };
     const mk = (imgs, v, d) => ({ imgs, img: imgs[0], x: rndi(-210, 210), y: 170, v, wait: d, vis: false });
-    this.bonne = mk(['n20', 'n18', 'n16'], 0, 0);
-    this.mauv = mk(['n4', 'n2', 'n6'], -5, 1); this.rem = mk(['r1', 'r2', 'r3'], -6, 2);
+    this.bonne = mk(this.pk.bonnes, 0, 0);
+    this.mauv = mk(this.pk.mauvaises, -5, 1); this.rem = mk(this.pk.remarques, -6, 2);
   }
   enHaut(o, sameX) { o.x = sameX ? 0 : rndi(-210, 210); o.y = 170; o.img = o.imgs[rndi(0, 2)]; }
-  youpi() { const c = this.cfg; if (c.visage === 'inverse') { this.el.img = 'eleve_decu'; this.el.until = this.t + 0.4; } else { this.el.size = 115; this.el.sizeUntil = this.t + 0.1; } }
+  youpi() { const c = this.cfg; if (c.visage === 'inverse') { this.el.img = this.pk.joueur[1]; this.el.until = this.t + 0.4; } else { this.el.size = 115; this.el.sizeUntil = this.t + 0.1; } }
   aie() { const c = this.cfg;
-    if (c.visage === 'ok') { this.el.img = 'eleve_decu'; this.el.until = this.t + 0.4; }
-    else if (c.visage === 'stay') { this.el.img = 'eleve_decu'; this.el.until = Infinity; } }
+    if (c.visage === 'ok') { this.el.img = this.pk.joueur[1]; this.el.until = this.t + 0.4; if (c.msgAie) this.say(this.el, c.msgAie, 0.5); }
+    else if (c.visage === 'stay') { this.el.img = this.pk.joueur[1]; this.el.until = Infinity; } }
   step_arcade() {
     const c = this.cfg, E = this.el;
-    if (this.t > E.until) E.img = 'eleve_content';
+    if (this.t > E.until) E.img = this.pk.joueur[0];
     if (E.sizeUntil && this.t > E.sizeUntil) E.size = 100;
     if (c.deplacement === 'ok') { if (this.keys.ArrowRight) E.x += c.vitesseEleve; if (this.keys.ArrowLeft) E.x -= c.vitesseEleve; }
     else if (c.deplacement === 'inverse') { if (this.keys.ArrowRight) E.x -= 8; if (this.keys.ArrowLeft) E.x += 8; }
@@ -255,7 +261,7 @@ class Game {
       }
       if (o.y < -170) this.enHaut(o);
     }
-    if (c.plancher === 'ok' && this.score < 0) this.score = 0;
+    if (c.plancher === 'ok' && this.score < c.scoreMin) this.score = c.scoreMin;
     else if (c.plancher === 'inverse' && this.score > 0) this.score = 0;
     else if (c.plancher === 'toujours') this.score = 0;
   }
@@ -314,8 +320,9 @@ class Game {
     this['draw_' + this.type]();
     if (window.REPERE) this.drawRepere();
     if (this.bubble) {
-      const b = this.bubble, x = 240 + b.s.x + 10, y = 180 - b.s.y - 55;
+      const b = this.bubble;
       g.font = 'bold 14px Arial'; const w = g.measureText(b.txt).width + 16;
+      const x = Math.max(4, Math.min(476 - w, 240 + b.s.x + 10)), y = Math.max(4, Math.min(330, 180 - b.s.y - 55));
       g.fillStyle = '#fff'; g.strokeStyle = '#999'; g.lineWidth = 1.5; rr(g, x, y, w, 26, 10); g.fill(); g.stroke();
       g.fillStyle = '#333'; g.fillText(b.txt, x + 8, y + 18);
     }

@@ -22,6 +22,54 @@ const FONDS = {
   arcade_neon: { nom: 'Néon', fichier: 'arcade_neon.svg' },
 };
 
+
+/* Lutins : 3 « packs » de costumes par jeu. Le code ne change pas, seuls les costumes changent. */
+const PACKS = {
+  plage: {
+    plage:   { nom: 'Plage', theme: 'mer', filet: 'epuisette', dechets: ['sac', 'canette', 'bouteille'], protege: 'tortue',
+               noms: { filet: 'épuisette', dechets: 'sac, canette, bouteille', protege: 'tortue' }, art: { filet: 'l\'épuisette', protege: 'la tortue' } },
+    riviere: { nom: 'Rivière', theme: 'nature', filet: 'epuisette', dechets: ['sac', 'canette', 'bouteille'], protege: 'poisson',
+               noms: { filet: 'épuisette', dechets: 'sac, canette, bouteille', protege: 'poisson' }, art: { filet: 'l\'épuisette', protege: 'le poisson' } },
+    espace:  { nom: 'Espace', theme: 'espace', filet: 'aimant', dechets: ['debris1', 'debris2', 'debris3'], protege: 'astronaute',
+               noms: { filet: 'aimant', dechets: 'satellite, boulon, panneau solaire', protege: 'astronaute' }, art: { filet: 'l\'aimant', protege: 'l\'astronaute' } },
+  },
+  carnaval: {
+    musique: { nom: 'Notes de musique', theme: 'fete', notes: ['note1', 'note2', 'note3'], noms: { notes: 'notes de musique' } },
+    etoiles: { nom: 'Étoiles', theme: 'espace', notes: ['etoile1', 'etoile2', 'etoile3'], noms: { notes: 'étoiles' } },
+    ballons: { nom: 'Ballons', theme: 'fete', notes: ['ballon1', 'ballon2', 'ballon3'], noms: { notes: 'ballons' } },
+  },
+  arcade: {
+    ecole:  { nom: 'Collège', theme: 'ecole', joueur: ['eleve_content', 'eleve_decu'], bonnes: ['n20', 'n18', 'n16'], mauvaises: ['n4', 'n2', 'n6'], remarques: ['r1', 'r2', 'r3'],
+              noms: { joueur: 'élève', bonnes: 'bonnes notes', mauvaises: 'mauvaises notes', remarques: 'remarques' }, art: { joueur: 'l\'élève' } },
+    espace: { nom: 'Espace', theme: 'espace', joueur: ['astro_content', 'astro_decu'], bonnes: ['etoile1', 'etoile2', 'etoile3'], mauvaises: ['meteor', 'meteor', 'meteor'], remarques: ['comete', 'comete', 'comete'],
+              noms: { joueur: 'astronaute', bonnes: 'étoiles', mauvaises: 'météorites', remarques: 'comètes' }, art: { joueur: 'l\'astronaute' } },
+    nature: { nom: 'Verger', theme: 'nature', joueur: ['panier', 'panier_decu'], bonnes: ['fruit1', 'fruit2', 'fruit3'], mauvaises: ['caillou', 'caillou', 'caillou'], remarques: ['guepe', 'guepe', 'guepe'],
+              noms: { joueur: 'panier', bonnes: 'fruits', mauvaises: 'cailloux', remarques: 'guêpes' }, art: { joueur: 'le panier' } },
+  },
+};
+/* Thèmes : pour vérifier à la fin que décor, lutins et titre racontent la même histoire */
+const THEMES = {
+  mer: { nom: 'la mer', exemples: ['plage', 'océan', 'tortues'], mots: ['plage', 'mer', 'ocean', 'sable', 'tortue', 'ile', 'vague', 'littoral'] },
+  nature: { nom: 'la nature', exemples: ['rivière', 'forêt', 'nature'], mots: ['nature', 'riviere', 'lac', 'foret', 'poisson', 'fruit', 'verger', 'jardin', 'panier', 'eau', 'fleuve', 'arbre'] },
+  espace: { nom: 'l\'espace', mots: ['espace', 'galax', 'etoile', 'cosmos', 'planete', 'astro', 'satellite', 'meteor', 'comete', 'fusee', 'spatia', 'univers', 'kourou', 'debris', 'orbite'], exemples: ['espace', 'étoiles', 'galaxie'] },
+  fete: { nom: 'la fête', exemples: ['carnaval', 'rythme', 'fête'], mots: ['carnaval', 'fete', 'musique', 'rythme', 'tambour', 'ballon', 'touloulou', 'vide', 'danse', 'bal'] },
+  ecole: { nom: 'l\'école', exemples: ['collège', 'notes', 'classe'], mots: ['ecole', 'classe', 'college', 'note', 'prof', 'eleve', 'bulletin', 'devoir', 'bac', 'brevet'] },
+  arcade: { nom: 'l\'arcade', exemples: ['arcade', 'néon', 'rétro'], mots: ['arcade', 'neon', 'retro'] },
+};
+const FOND_THEME = { lake3: 'nature', plage_dessin: 'mer', galaxy: 'espace', carnaval_nuit: 'fete', classroom3: 'ecole', arcade_neon: 'arcade' };
+
+const AIDE_LUTINS = `<b>Comment on ajoute un lutin dans mBlock ?</b> Sous la scène, onglet <b>Lutins</b> → bouton <b>+ Ajouter</b> :
+  on le prend dans la <b>bibliothèque</b>, on le <b>dessine</b>, ou on <b>importe une image</b>.
+  Chaque lutin a ses <b>costumes</b> (ses dessins) et ses <b>scripts</b> (son code).
+  Ici, changer de pack = changer les <b>costumes</b> : le <b>code reste exactement le même</b>, et les lutins gardent leur nom (Tortue, Eleve…).`;
+
+const choixLutins = (jeu, lecon) => ({
+  titre: 'Choisis tes lutins', seance: 1, lutin: 'Tous les lutins', libre: true, aide: AIDE_LUTINS,
+  but: 'Pas de mauvaise réponse : choisis les personnages et objets de TON jeu. ' + lecon,
+  props: Object.entries(PACKS[jeu]).map(([id, p]) => ({ ok: true, patch: { lutins: id },
+    blocks: Object.entries(p.noms).map(([role, n]) => N(`${{ filet: 'Lutin Epuisette', dechets: 'Lutin Dechet', protege: 'Lutin Tortue', notes: 'Lutins Note1-3', joueur: 'Lutin Eleve', bonnes: 'Lutin BonneNote', mauvaises: 'Lutin MauvaiseNote', remarques: 'Lutin Remarque' }[role]} → costume : ${n}`)) })),
+});
+
 const choixFond = (ids, lecon) => ({
   titre: 'Choisis le fond d\'écran', seance: 1, lutin: 'Scène', libre: true,
   but: 'Ici, pas de mauvaise réponse : choisis le décor de TON jeu. ' + lecon,
@@ -50,10 +98,11 @@ const GAMES = {
     nom: 'Opération Plage propre', emoji: '🏖️', couleur: '#1e88e5', fondDefaut: 'lake3',
     pitch: 'Attrape les déchets avec ton épuisette… mais ne touche pas aux bébés tortues !',
     controles: 'Souris : clique sur les déchets',
-    base: { fond: 'lake3', netStart: 'none', epuisette: 'none', dechet: 'none', attente: 1, costume: 'sac', clicDechet: 'none', pointsDechet: 1,
+    base: { fond: 'lake3', lutins: 'plage', limiteTortue: 230, msgProtege: 'Aïe ! Pas moi !', netStart: 'none', epuisette: 'none', dechet: 'none', attente: 1, costume: 'sac', clicDechet: 'none', pointsDechet: 1,
       tortue: 'none', vitesseTortue: 3, clicTortue: 'none', pointsTortue: -2, chrono: 'none', duree: 30 },
     steps: [
       choixFond(['lake3', 'plage_dessin', 'galaxy'], 'Le bloc « basculer sur l\'arrière-plan » change le décor de la scène.'),
+      choixLutins('plage', 'Celui qui attrape, ce qu\'on ramasse, et celui qu\'il faut protéger.'),
       { titre: 'L\'épuisette apparaît au centre', seance: 1, lutin: 'Epuisette',
         but: 'Au démarrage, l\'épuisette se montre au milieu de la scène. Le centre, c\'est x = 0 et y = 0 (active « Repère x/y » pour voir).',
         props: [
@@ -110,10 +159,10 @@ const GAMES = {
         ] },
       { titre: 'La tortue traverse la plage', seance: 2, lutin: 'Tortue',
         but: 'La tortue avance vers la droite. Arrivée au bord (x > 230), elle repart de la gauche.',
-        params: { vitesseTortue: [1, 15, 'pas par image'] },
+        params: { vitesseTortue: [1, 15, 'pas par image'], limiteTortue: [0, 230, 'limite à droite (x) avant de repartir'] },
         props: [
           { ok: true, patch: { tortue: 'ok' }, blocks: [E('quand 🏁 est cliqué'), M('aller à x: ((-230)) y: [[aléatoire ((-150)) à ((-60))]]'), C('répéter indéfiniment', [
-            M('ajouter {vitesseTortue} à x'), C('si <<[[abscisse x]] > ((230))>> alors', [M('aller à x: ((-230)) y: [[aléatoire ((-150)) à ((-60))]]')])])] },
+            M('ajouter {vitesseTortue} à x'), C('si <<[[abscisse x]] > {limiteTortue}>> alors', [M('aller à x: ((-230)) y: [[aléatoire ((-150)) à ((-60))]]')])])] },
           { patch: { tortue: 'noIf' }, blocks: [E('quand 🏁 est cliqué'), M('aller à x: ((-230)) y: [[aléatoire ((-150)) à ((-60))]]'), C('répéter indéfiniment', [M('ajouter ((3)) à x')])],
             pourquoi: 'La tortue reste coincée au bord droit : il manque le test « si abscisse x > 230 alors » qui la renvoie à gauche.' },
           { patch: { tortue: 'up' }, blocks: [E('quand 🏁 est cliqué'), M('aller à x: ((-230)) y: [[aléatoire ((-150)) à ((-60))]]'), C('répéter indéfiniment', [
@@ -122,9 +171,9 @@ const GAMES = {
         ] },
       { titre: 'Cliquer sur une tortue = −2 points', seance: 3, lutin: 'Tortue',
         but: 'Si on clique sur une tortue, on perd 2 points et elle dit « Aïe ! Pas moi ! ».',
-        params: { pointsTortue: [-10, -1, 'points (négatif !)'] },
+        params: { pointsTortue: [-10, -1, 'points (négatif !)'], msgProtege: ['texte', 'ce que dit le lutin protégé', 30] },
         props: [
-          { ok: true, patch: { clicTortue: 'ok' }, blocks: [E('quand ce lutin est cliqué'), V('ajouter {pointsTortue} à [[score]]'), S('jouer le son [[oups]]'), L('dire ((Aïe ! Pas moi !)) pendant ((0.5)) secondes')] },
+          { ok: true, patch: { clicTortue: 'ok' }, blocks: [E('quand ce lutin est cliqué'), V('ajouter {pointsTortue} à [[score]]'), S('jouer le son [[oups]]'), L('dire {msgProtege} pendant ((0.5)) secondes')] },
           { patch: { clicTortue: 'plus' }, blocks: [E('quand ce lutin est cliqué'), V('ajouter ((2)) à [[score]]'), S('jouer le son [[pop]]')],
             pourquoi: 'Cliquer sur la tortue fait GAGNER des points ! Il faut ajouter -2 (un nombre négatif) pour en perdre.' },
           { patch: { clicTortue: 'reset' }, blocks: [E('quand ce lutin est cliqué'), V('mettre [[score]] à ((0))'), S('jouer le son [[oups]]')],
@@ -138,10 +187,11 @@ const GAMES = {
     nom: 'Tambouyé du Carnaval', emoji: '🥁', couleur: '#8e24aa', fondDefaut: 'galaxy',
     pitch: 'Tape en rythme : clique sur l\'instrument quand sa note passe dans la zone dorée !',
     controles: 'Souris : clique sur les instruments',
-    base: { fond: 'galaxy', son: 'none', rebond: 'none', tailleRebond: 125, notes: 'none', vitesseNotes: -4, attenteNotes: 'none',
+    base: { fond: 'galaxy', lutins: 'musique', msgBravo: 'Bravo !', son: 'none', rebond: 'none', tailleRebond: 125, notes: 'none', vitesseNotes: -4, attenteNotes: 'none',
       clicNote: 'none', zoneBas: -55, zoneHaut: 5, penalite: 'none', toucheNote: 'none', chrono: 'none', duree: 30 },
     steps: [
       choixFond(['galaxy', 'carnaval_nuit', 'classroom3'], 'La zone dorée et les instruments se placent par-dessus le décor.'),
+      choixLutins('carnaval', 'Ce qui tombe vers les instruments : notes, étoiles ou ballons.'),
       { titre: 'Cliquer sur un instrument le fait sonner', seance: 1, lutin: 'Tambour (et les 2 autres)',
         but: 'Quand on clique sur le tambour, la grosse caisse ou le chacha, il joue son son.',
         props: [
@@ -188,10 +238,10 @@ const GAMES = {
         ] },
       { titre: 'Taper l\'instrument au bon moment', seance: 2, lutin: 'Tambour (et les 2 autres)',
         but: 'Quand une note est DANS la zone dorée, clique sur SON instrument : +1. (Le ralenti aide à viser.)',
-        params: { zoneBas: [-120, 0, 'bas de la zone (y)'], zoneHaut: [-60, 60, 'haut de la zone (y)'] },
+        params: { zoneBas: [-120, 0, 'bas de la zone (y)'], zoneHaut: [-60, 60, 'haut de la zone (y)'], msgBravo: ['texte', 'message quand c\'est réussi', 20] },
         props: [
           { ok: true, patch: { clicNote: 'and' }, blocks: [E('quand ce lutin est cliqué'), S('jouer le son [[tambour]]'),
-            C('si <<«[[ordonnée y de Note1]] > {zoneBas}» et «[[ordonnée y de Note1]] < {zoneHaut}»>> alors', [V('ajouter ((1)) à [[score]]')])] },
+            C('si <<«[[ordonnée y de Note1]] > {zoneBas}» et «[[ordonnée y de Note1]] < {zoneHaut}»>> alors', [V('ajouter ((1)) à [[score]]'), L('dire {msgBravo} pendant ((0.3)) secondes')])] },
           { patch: { clicNote: 'or' }, blocks: [E('quand ce lutin est cliqué'), S('jouer le son [[tambour]]'),
             C('si <<«[[ordonnée y de Note1]] > ((-55))» ou «[[ordonnée y de Note1]] < ((5))»>> alors', [V('ajouter ((1)) à [[score]]')])],
             pourquoi: 'Chaque coup rapporte un point, même sans note ! Avec « ou », il suffit qu\'UNE condition soit vraie. Il faut « et » : les DEUX à la fois.' },
@@ -231,10 +281,11 @@ const GAMES = {
     nom: 'Chasse aux bonnes notes', emoji: '🎮', couleur: '#d81b60', fondDefaut: 'classroom3',
     pitch: 'Déplace-toi pour attraper les bonnes notes et esquive les mauvaises notes et les remarques !',
     controles: 'Clavier : flèches ← et →',
-    base: { fond: 'classroom3', depart: 'centre', deplacement: 'none', vitesseEleve: 8, bonne: 'none', vitesseBonne: -4, contactBonne: 'none', pointsBonne: 1,
+    base: { fond: 'classroom3', lutins: 'ecole', msgAie: 'Aïe !', scoreMin: 0, depart: 'centre', deplacement: 'none', vitesseEleve: 8, bonne: 'none', vitesseBonne: -4, contactBonne: 'none', pointsBonne: 1,
       mauvaises: 'none', pointsMauvaise: -1, pointsRemarque: -2, plancher: 'none', visage: 'none', chrono: 'none', duree: 30 },
     steps: [
       choixFond(['classroom3', 'arcade_neon', 'lake3'], 'Les notes et l\'élève se dessinent par-dessus le décor.'),
+      choixLutins('arcade', 'Le personnage du bas, ce qu\'il attrape, et ce qu\'il doit éviter.'),
       { titre: 'L\'élève se place en bas', seance: 1, lutin: 'Eleve',
         but: 'Au démarrage, l\'élève va en bas au milieu de la scène. Active « Repère x/y » : en bas, y est négatif.',
         props: [
@@ -296,21 +347,21 @@ const GAMES = {
           { patch: { mauvaises: 'stop' }, blocks: [C('si <<touche [[Eleve]] ?>> alors', [K('stop [[tout]]')])],
             pourquoi: 'Au premier contact, tout le jeu s\'arrête ! « stop tout » coupe tous les scripts. On voulait juste perdre des points.' },
         ] },
-      { titre: 'Le score ne descend pas sous 0', seance: 3, lutin: 'Scène',
+      { titre: 'Le score ne descend pas sous 0', seance: 3, lutin: 'Scène', params: { scoreMin: [0, 20, 'score minimum'] },
         but: 'Le score peut baisser, mais jamais en dessous de 0. (Laisse les mauvaises notes te toucher pour vérifier.)',
         props: [
           { ok: true, patch: { plancher: 'ok' }, blocks: [E('quand 🏁 est cliqué'), C('répéter indéfiniment', [
-            C('si <<[[score]] < ((0))>> alors', [V('mettre [[score]] à ((0))')])])] },
+            C('si <<[[score]] < {scoreMin}>> alors', [V('mettre [[score]] à {scoreMin}')])])] },
           { patch: { plancher: 'inverse' }, blocks: [E('quand 🏁 est cliqué'), C('répéter indéfiniment', [
             C('si <<[[score]] > ((0))>> alors', [V('mettre [[score]] à ((0))')])])],
             pourquoi: 'Le score ne peut plus monter : dès qu\'il dépasse 0, il est remis à 0. Le signe « > » est à l\'envers : il fallait « < ».' },
           { patch: { plancher: 'toujours' }, blocks: [E('quand 🏁 est cliqué'), C('répéter indéfiniment', [V('mettre [[score]] à ((0))')])],
             pourquoi: 'Le score reste à 0 quoi qu\'il arrive : sans le « si », la remise à 0 se fait tout le temps.' },
         ] },
-      { titre: 'L\'élève fait la grimace', seance: 3, lutin: 'Eleve',
+      { titre: 'L\'élève fait la grimace', seance: 3, lutin: 'Eleve', params: { msgAie: ['texte', 'ce que dit le personnage touché', 20] },
         but: 'Touché par une mauvaise note ou une remarque, l\'élève prend un air déçu un court instant, puis redevient content.',
         props: [
-          { ok: true, patch: { visage: 'ok' }, blocks: [E('quand je reçois [[aïe]]'), L('basculer sur le costume [[déçu]]'), K('attendre ((0.4)) seconde'), L('basculer sur le costume [[content]]')] },
+          { ok: true, patch: { visage: 'ok' }, blocks: [E('quand je reçois [[aïe]]'), L('basculer sur le costume [[déçu]]'), L('dire {msgAie} pendant ((0.4)) secondes'), L('basculer sur le costume [[content]]')] },
           { patch: { visage: 'stay' }, blocks: [E('quand je reçois [[aïe]]'), L('basculer sur le costume [[déçu]]')],
             pourquoi: 'L\'élève reste triste pour toujours après le premier contact : il manque le retour au costume « content ».' },
           { patch: { visage: 'inverse' }, blocks: [E('quand je reçois [[youpi]]'), L('basculer sur le costume [[déçu]]'), K('attendre ((0.4)) seconde'), L('basculer sur le costume [[content]]')],
@@ -350,3 +401,32 @@ const AIDE = [
   [/^jouer le son/, 'Son : joue un son.'],
   [/^stop/, 'Arrête des scripts (« tout » arrête le jeu entier).'],
 ];
+
+/* Notice du jeu en 5 lignes (but, gagner, perdre, maniement, fin), calculée à partir des valeurs du code */
+function noticeAuto(jeu, c) {
+  const pk = PACKS[jeu][c.lutins] || Object.values(PACKS[jeu])[0], p = pk.noms, a = pk.art || {}, pl = n => Math.abs(n) > 1 ? 's' : '';
+  if (jeu === 'plage') return [
+    `But : nettoie le décor en attrapant un maximum de déchets (${p.dechets}).`,
+    `Clic sur un déchet : +${c.pointsDechet} point${pl(c.pointsDechet)}.`,
+    `Clic sur ${a.protege} : ${c.pointsTortue} point${pl(c.pointsTortue)}. À protéger !`,
+    `Maniement : la souris déplace ${a.filet} ; clique pour attraper.`,
+    `Une partie dure ${c.duree} secondes. Fin : ESPACE pour rejouer.`];
+  if (jeu === 'carnaval') return [
+    `But : tape en rythme quand les ${p.notes} passent dans la zone dorée.`,
+    `Coup réussi (dans la zone) : +1 point.`,
+    `Coup raté (trop tôt ou trop tard) : -1 point.`,
+    `Maniement : clique sur l'instrument qui est sous l'objet qui tombe.`,
+    `Une partie dure ${c.duree} secondes. Fin : ESPACE pour rejouer.`];
+  return [
+    `But : attrape les ${p.bonnes} et esquive les ${p.mauvaises} et les ${p.remarques}.`,
+    `Chaque prise (${p.bonnes}) : +${c.pointsBonne} point${pl(c.pointsBonne)}.`,
+    `Touché par des ${p.mauvaises} : ${c.pointsMauvaise} ; par des ${p.remarques} : ${c.pointsRemarque} (score jamais sous ${c.scoreMin}).`,
+    `Maniement : flèches ← et → pour déplacer ${a.joueur}.`,
+    `Une partie dure ${c.duree} secondes. Fin : ESPACE pour rejouer.`];
+}
+/* Les nombres que la notice doit absolument contenir pour être fidèle au code */
+function chiffresCles(jeu, c) {
+  if (jeu === 'plage') return [['les points gagnés par déchet', c.pointsDechet], ['les points perdus sur le lutin protégé', c.pointsTortue], ['la durée de la partie', c.duree]];
+  if (jeu === 'carnaval') return [['la durée de la partie', c.duree]];
+  return [['les points des objets à attraper', c.pointsBonne], ['les points des objets à éviter', c.pointsMauvaise], ['les points des objets rapides', c.pointsRemarque], ['la durée de la partie', c.duree]];
+}
