@@ -1204,6 +1204,94 @@ const ALERTES={
    ≈ = libellé proche, à vérifier dans ta version de mBlock.
    ========================================================= */
 const MB_COUL={ev:['#FFBF00','#CC9900'],ac:['#4C97FF','#3373CC'],mo:['#9966FF','#774DCB'],ct:['#FFAB19','#CF8B17'],de:['#5CB1D6','#2E8EB8'],op:['#59C059','#389438'],ko:['#9CA3AF','#6B7280']};
+/* ===== Logigramme (organigramme de programmation) — moteur commun SVG / canvas =====
+   Programme = liste de nœuds :
+   {a:'texte'} action · {loop:4, body:[...]} répéter N fois · {forever:[...]} répéter indéfiniment
+   {if:'question ?', then:[...], else:[...]} test · {sw:[[question,[...]],...], else:[...]} aiguillage
+   Option vide:true → formes sans texte (logigramme à compléter). */
+const LG={W:190,H:34,DW:200,DH:58,GAP:16,SP:22,PAD:26};
+const LGC={act:'#dbeafe',actS:'#1d4ed8',test:'#fef3c7',testS:'#b45309',term:'#dcfce7',termS:'#15803d',line:'#334155',oui:'#15803d',non:'#b91c1c',boucle:'#7c3aed'};
+function lgWrap(t,max){const w=String(t).split(' ');const L=[];let c='';for(const m of w){if((c+' '+m).trim().length>max&&c){L.push(c);c=m}else c=(c+' '+m).trim()}if(c)L.push(c);return L}
+function lgSeqM(seq){let l=LG.W/2,r=LG.W/2,h=0;seq.forEach((n,i)=>{const m=lgM(n);l=Math.max(l,m.l);r=Math.max(r,m.r);h+=m.h+(i?LG.SP:0)});return {l,r,h}}
+function lgM(n){
+  if(n.a!==undefined)return {l:LG.W/2,r:LG.W/2,h:LG.H};
+  if(n.loop||n.forever){const b=lgSeqM(n.loop?n.body:n.forever);return {l:Math.max(b.l,LG.DW/2)+LG.PAD+14,r:Math.max(b.r,LG.DW/2)+10,h:b.h+(n.loop?LG.SP+LG.DH:LG.SP)}}
+  if(n.sw){let h=0,r=LG.DW/2;n.sw.forEach(([c,a])=>{const m=lgSeqM(a);r=Math.max(r,LG.DW/2+30+m.l+m.r+14);h+=Math.max(LG.DH,m.h)+LG.SP});const e=lgSeqM(n.else||[]);h+=e.h+LG.SP;return {l:Math.max(LG.DW/2,e.l),r,h}}
+  if(n.if){const t=lgSeqM(n.then),e=lgSeqM(n.else||[]),ae=n.else&&n.else.length;const rx=Math.max(LG.DW/2+30,t.r+LG.GAP+(ae?e.l:0));return {l:Math.max(t.l,LG.DW/2),r:rx+(ae?e.r:10),h:LG.DH+LG.SP+Math.max(t.h,ae?e.h:0)+LG.SP,rx}}
+  return {l:0,r:0,h:0}
+}
+function lgBuild(prog,opt={}){const O=[],V=!!opt.vide;
+  const act=(x,y,t)=>{O.push({k:'r',x:x-LG.W/2,y,w:LG.W,h:LG.H});if(!V)O.push({k:'t',x,y:y+LG.H/2,t,max:30,size:11.5,weight:600})};
+  const dia=(x,y,t)=>{O.push({k:'d',x,y});if(!V)O.push({k:'t',x,y:y+LG.DH/2,t,max:24,size:11,weight:600})};
+  const lab=(x,y,t,fill,anchor='start')=>O.push({k:'l',x,y,t,fill,anchor});
+  const ar=(x1,y1,x2,y2)=>O.push({k:'p',pts:[[x1,y1],[x2,y2]],arrow:true});
+  const pa=(pts,arrow=true)=>O.push({k:'p',pts,arrow});
+  const seq=(s,x,y)=>{s.forEach((n,i)=>{if(i){ar(x,y,x,y+LG.SP);y+=LG.SP}y=node(n,x,y)});return y};
+  const node=(n,x,y)=>{
+    if(n.a!==undefined){act(x,y,n.a);return y+LG.H}
+    if(n.loop){const yb=seq(n.body,x,y);const yy=yb+LG.SP;ar(x,yb,x,yy);dia(x,yy,`Répété ${n.loop} fois ?`);const xl=x-Math.max(lgSeqM(n.body).l,LG.DW/2)-LG.PAD;
+      pa([[x-LG.DW/2,yy+LG.DH/2],[xl,yy+LG.DH/2],[xl,y-8],[x,y-8],[x,y]]);lab(x-LG.DW/2-4,yy+LG.DH/2-5,'Non',LGC.non,'end');lab(x+6,yy+LG.DH+13,'Oui',LGC.oui);return yy+LG.DH}
+    if(n.forever){const yb=seq(n.forever,x,y);const xl=x-Math.max(lgSeqM(n.forever).l,LG.DW/2)-LG.PAD;const y2=yb+LG.SP;
+      pa([[x,yb],[x,y2],[xl,y2],[xl,y-8],[x,y-8],[x,y]]);lab(xl+4,y2-5,'recommencer sans fin',LGC.boucle);return y2}
+    if(n.sw){let yy=y;const xa=x+LG.DW/2+30+LG.W/2,xr=xa+LG.W/2+12,js=[];
+      n.sw.forEach(([c,a])=>{dia(x,yy,c);ar(x+LG.DW/2,yy+LG.DH/2,xa-LG.W/2,yy+LG.DH/2);lab(x+LG.DW/2+3,yy+LG.DH/2-5,'Oui',LGC.oui);
+        const ye=seq(a,xa,yy+LG.DH/2-LG.H/2);js.push(ye-LG.H/2);const ny=yy+Math.max(LG.DH,ye-yy)+LG.SP;ar(x,yy+LG.DH,x,ny);lab(x+6,yy+LG.DH+13,'Non',LGC.non);yy=ny});
+      const ye=seq(n.else||[],x,yy);const yj=ye+LG.SP;js.forEach(jy=>pa([[xa+LG.W/2,jy],[xr,jy]],false));
+      pa([[xr,js[0]],[xr,yj],[x,yj]],false);pa([[x,ye],[x,yj]],false);O.push({k:'c',x,y:yj});return yj}
+    if(n.if){const m=lgM(n);dia(x,y,n.if);const yb=y+LG.DH+LG.SP;ar(x,y+LG.DH,x,yb);lab(x+6,y+LG.DH+13,'Oui',LGC.oui);const yt=seq(n.then,x,yb);
+      const xr=x+m.rx;let ye;lab(x+LG.DW/2+4,y+LG.DH/2-5,'Non',LGC.non);
+      if(n.else&&n.else.length){pa([[x+LG.DW/2,y+LG.DH/2],[xr,y+LG.DH/2],[xr,yb]]);ye=seq(n.else,xr,yb)}else{pa([[x+LG.DW/2,y+LG.DH/2],[xr,y+LG.DH/2]],false);ye=y+LG.DH/2}
+      const yj=Math.max(yt,ye)+LG.SP;pa([[x,yt],[x,yj]],false);pa([[xr,ye],[xr,yj],[x,yj]],false);O.push({k:'c',x,y:yj});return yj}
+    return y};
+  const m=lgSeqM(prog);const x=m.l+20;let y=opt.titre?34:10;
+  if(opt.titre)O.push({k:'t',x:10,y:20,t:opt.titre,max:400,size:14,weight:800,left:true});
+  O.push({k:'e',x,y,t:'Début'});y+=28;ar(x,y,x,y+LG.SP);y+=LG.SP;y=seq(prog,x,y);
+  if(!(prog.length&&prog[prog.length-1].forever)){ar(x,y,x,y+LG.SP);y+=LG.SP;O.push({k:'e',x,y,t:'Fin'});y+=28}
+  return {ops:O,W:Math.max(x+m.r+20,opt.titre?opt.titre.length*7.6+20:0),H:y+10}}
+function lgEsc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function logigrammeSVG(prog,opt={}){const {ops,W,H}=lgBuild(prog,opt);let s='';
+  const txt=o=>{const L=o.left?[o.t]:lgWrap(o.t,o.max);const lh=o.size*1.2;return L.map((l,i)=>`<text x="${o.x}" y="${o.y+(o.left?0:(i-(L.length-1)/2)*lh+o.size*0.35)}" font-size="${o.size}" font-weight="${o.weight}" text-anchor="${o.left?'start':'middle'}" fill="${o.fill||'#0f172a'}">${lgEsc(l)}</text>`).join('')};
+  ops.forEach(o=>{
+    if(o.k==='r')s+=`<rect x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}" rx="3" fill="${LGC.act}" stroke="${LGC.actS}" stroke-width="1.4"/>`;
+    else if(o.k==='d'){const w=LG.DW/2,h=LG.DH/2;s+=`<polygon points="${o.x},${o.y} ${o.x+w},${o.y+h} ${o.x},${o.y+LG.DH} ${o.x-w},${o.y+h}" fill="${LGC.test}" stroke="${LGC.testS}" stroke-width="1.4"/>`}
+    else if(o.k==='e')s+=`<rect x="${o.x-55}" y="${o.y}" width="110" height="28" rx="14" fill="${LGC.term}" stroke="${LGC.termS}" stroke-width="1.4"/><text x="${o.x}" y="${o.y+18}" font-size="12" font-weight="800" text-anchor="middle" fill="#0f172a">${o.t}</text>`;
+    else if(o.k==='t')s+=txt(o);
+    else if(o.k==='l')s+=`<text x="${o.x}" y="${o.y}" font-size="11" font-weight="700" text-anchor="${o.anchor}" fill="${o.fill}">${lgEsc(o.t)}</text>`;
+    else if(o.k==='p')s+=`<path d="M${o.pts.map(p=>p.join(',')).join(' L')}" fill="none" stroke="${LGC.line}" stroke-width="1.6"${o.arrow?' marker-end="url(#lgfl)"':''}/>`;
+    else if(o.k==='c')s+=`<circle cx="${o.x}" cy="${o.y}" r="3" fill="${LGC.line}"/>`});
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" font-family="Arial,sans-serif"><defs><marker id="lgfl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${LGC.line}"/></marker></defs>${s}</svg>`}
+function logigrammeCanvas(prog,opt={}){const k=opt.k||2,{ops,W,H}=lgBuild(prog,opt);const cv=document.createElement('canvas');cv.width=Math.ceil(W*k);cv.height=Math.ceil(H*k);const c=cv.getContext('2d');c.scale(k,k);
+  c.fillStyle='#fff';c.fillRect(0,0,W,H);c.lineJoin='round';
+  const fs=(f,s,w)=>{c.fillStyle=f;c.fill();c.strokeStyle=s;c.lineWidth=w;c.stroke()};
+  const font=(size,w)=>c.font=`${w} ${size}px Arial,"Segoe UI",sans-serif`;
+  const fl=(x1,y1,x2,y2)=>{const a=Math.atan2(y2-y1,x2-x1);c.beginPath();c.moveTo(x2,y2);c.lineTo(x2-8*Math.cos(a-0.4),y2-8*Math.sin(a-0.4));c.lineTo(x2-8*Math.cos(a+0.4),y2-8*Math.sin(a+0.4));c.closePath();c.fillStyle=LGC.line;c.fill()};
+  ops.forEach(o=>{
+    if(o.k==='r'){c.beginPath();c.rect(o.x,o.y,o.w,o.h);fs(LGC.act,LGC.actS,1.4)}
+    else if(o.k==='d'){const w=LG.DW/2,h=LG.DH/2;c.beginPath();c.moveTo(o.x,o.y);c.lineTo(o.x+w,o.y+h);c.lineTo(o.x,o.y+LG.DH);c.lineTo(o.x-w,o.y+h);c.closePath();fs(LGC.test,LGC.testS,1.4)}
+    else if(o.k==='e'){c.beginPath();if(c.roundRect)c.roundRect(o.x-55,o.y,110,28,14);else c.rect(o.x-55,o.y,110,28);fs(LGC.term,LGC.termS,1.4);font(12,'bold');c.fillStyle='#0f172a';c.textAlign='center';c.fillText(o.t,o.x,o.y+18)}
+    else if(o.k==='t'){font(o.size,'bold');c.fillStyle=o.fill||'#0f172a';c.textAlign=o.left?'left':'center';const L=o.left?[o.t]:lgWrap(o.t,o.max),lh=o.size*1.2;L.forEach((l,i)=>c.fillText(l,o.x,o.y+(o.left?0:(i-(L.length-1)/2)*lh+o.size*0.35)))}
+    else if(o.k==='l'){font(11,'bold');c.fillStyle=o.fill;c.textAlign=o.anchor==='end'?'right':'left';c.fillText(o.t,o.x,o.y)}
+    else if(o.k==='p'){c.beginPath();o.pts.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));c.strokeStyle=LGC.line;c.lineWidth=1.6;c.stroke();if(o.arrow){const a=o.pts[o.pts.length-2],b=o.pts[o.pts.length-1];fl(a[0],a[1],b[0],b[1])}}
+    else if(o.k==='c'){c.beginPath();c.arc(o.x,o.y,3,0,7);c.fillStyle=LGC.line;c.fill()}});
+  return cv}
+
+/* programme du jeu → logigramme */
+function lgDepuisProg(prog,o){const {arbre}=compiler(prog);const f=v=>String(Math.round(v*100)/100).replace('.',',');
+  const Q={obstacle:'Obstacle à moins de '+o.dist+' cm ?',ligne:'Suiveur = 0 ? (2 yeux sur le noir)',ligneG:'Suiveur = 1 ? (œil gauche sur le noir)',ligneD:'Suiveur = 2 ? (œil droit sur le noir)',sombre:'Lumière < '+o.seuil+' ? (tunnel sombre)',murD:'Mur à droite ? (pas de capteur !)',murG:'Mur à gauche ? (pas de capteur !)',feu:'Feu rouge ? (pas de capteur !)'};
+  const conv=(L,capt)=>L.map(nd=>{const crt=o.court&&capt,n=nd.n||1;switch(nd.t){
+    case 'avancer':return {a:crt?'Avancer (moteurs en marche)':'Avancer à '+o.puiss+' % pendant '+f(n*o.sCase)+' s'};
+    case 'reculer':return {a:crt?'Reculer (moteurs en marche)':'Reculer à '+o.puiss+' % pendant '+f(n*o.sCase)+' s'};
+    case 'gauche':return {a:crt?'Tourner à gauche (en marche)':'Tourner à gauche pendant '+f(o.sQuart)+' s'};
+    case 'droite':return {a:crt?'Tourner à droite (en marche)':'Tourner à droite pendant '+f(o.sQuart)+' s'};
+    case 'led':return {a:'LED '+nd.c};
+    case 'bip':return {a:'Bip (jouer une note)'};
+    case 'attendre':return {a:'Attendre '+n+' s'};
+    case 'repeter':return {loop:n,body:conv(nd.corps,capt)};
+    case 'jusqua':return {forever:conv(nd.corps,true)};
+    case 'si':return {if:Q[nd.cond]||nd.cond+' ?',then:conv(nd.corps,capt),else:nd.iSinon!==undefined?conv(nd.sinon,capt):[]};
+  }return null}).filter(Boolean).map(x=>x.loop!==undefined&&!x.body.length?null:x).filter(Boolean);
+  return conv(arbre,false)}
+function lgImage(prog,titre){return logigrammeCanvas(lgDepuisProg(prog,REG),{k:2.6,titre})}
 const MB_LED={rouge:'#FF0000',vert:'#00CC00',bleu:'#0000FF',blanc:'#FFFFFF','éteint':'#000000'};
 function mbArbre(prog,o){
   const {arbre}=compiler(prog), P=o.puiss, N=v=>({t:'num',v:String(Math.round(v*100)/100)}), DD=v=>({t:'dd',v}), C=v=>({t:'col',v});
@@ -1301,8 +1389,11 @@ function mbCircuit(def,v,cs){
   const M=construireMonde(def,v), R=nouveauRobot(M,M.start.x,M.start.y,M.start.d); R.skin=joueur.equip;
   const cv=document.createElement('canvas'); dessiner(cv,M,[R],{cs,dpr:2,tick:0}); return cv;
 }
+function mbAvecLogi(blocs,prog){ let lg; try{ lg=lgImage(prog,'Logigramme du programme'); }catch(e){ return blocs; }
+  const gap=40, W=blocs.width+gap+lg.width, H=Math.max(blocs.height,lg.height); const out=document.createElement('canvas'); out.width=W; out.height=H; const c=out.getContext('2d');
+  c.fillStyle='#fff'; c.fillRect(0,0,W,H); c.drawImage(blocs,0,0); c.strokeStyle='#CBD5E1'; c.lineWidth=2; c.beginPath(); c.moveTo(blocs.width+gap/2,20); c.lineTo(blocs.width+gap/2,H-20); c.stroke(); c.drawImage(lg,blocs.width+gap,20); return out; }
 function mbExport(prog,titre){
-  const blocs=mbImage(prog,titre), def=J.def; if(!def) return blocs;
+  const blocs0=mbImage(prog,titre), def=J.def; const blocs=mbAvecLogi(blocs0,prog); if(!def) return blocs;
   const n=def.variantes.length, cs=n>1?30:46, circs=[];
   for(let v=0;v<n;v++) circs.push(mbCircuit(def,v,cs));
   const gap=48, cw=circs.reduce((a,c)=>a+c.width,0)+gap*(n-1), ch=Math.max(...circs.map(c=>c.height));
@@ -1329,10 +1420,11 @@ function traduire(prog){
   const T=traductions(prog,REG), esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
   modale('<h2 style="margin-top:0">🤖 Pour le vrai mBot</h2>'
    +'<div class="reglages"><label>1 case = <input id="rC" type="number" step="0.05" value="'+REG.sCase+'"> s</label><label>¼ de tour = <input id="rQ" type="number" step="0.05" value="'+REG.sQuart+'"> s</label><label>Puissance <input id="rP" type="number" step="5" min="20" max="100" value="'+REG.puiss+'"> %</label><label>Obstacle &lt; <input id="rD" type="number" value="'+REG.dist+'"> cm</label><label>Seuil lumière <input id="rS" type="number" value="'+REG.seuil+'"></label><label>Départ <select id="rDe"><option value="demarre"'+(REG.depart!=='bouton'?' selected':'')+'>Lorsque le mBot démarre</option><option value="bouton"'+(REG.depart==='bouton'?' selected':'')+'>Bouton embarqué appuyé</option></select></label><label><input id="rCo" type="checkbox" '+(REG.court?'checked':'')+'> mouvements courts dans la boucle infinie</label><button class="btn p" id="rOk">Recalculer</button></div>'
-   +'<div class="bascule" style="margin:10px 0"><button id="tB" class="on">🧩 Blocs mBlock 5</button><button id="tA">⌨ Code Arduino</button><button id="tP">🌉 Faire le pont</button></div>'
+   +'<div class="bascule" style="margin:10px 0"><button id="tB" class="on">🧩 Blocs mBlock 5</button><button id="tA">⌨ Code Arduino</button><button id="tL">🔀 Logigramme</button><button id="tP">🌉 Faire le pont</button></div>'
    +'<div id="zB"><p style="margin:0 0 6px">Recopie ces blocs <b>dans l\'ordre des numéros</b> dans mBlock 5. Les blocs décalés vont <b>dans</b> la boucle ou le « si ».</p><div id="imgBlocs" style="overflow:auto;max-height:52vh;border:1px solid #e2e8f0;border-radius:10px"></div>'
    +'<div class="barre"><button class="btn p" id="dlB">💾 Télécharger l\'image</button><button class="btn" id="cpB">📋 Copier l\'image</button><button class="btn" id="prB">🖨️ Imprimer</button><span class="aide" id="aideB"></span></div>'
    +'<details style="margin-top:6px"><summary>Version texte</summary><pre id="pB">'+esc(T.blocs)+'</pre><button class="btn" id="cB">📋 Copier le texte</button></details></div>'
+   +'<div id="zL" style="display:none"><p style="margin:0 0 6px">Le même programme en <b>logigramme</b> : ovale = début / fin, rectangle = action, losange = question (Oui / Non). Il est aussi dans l\'image téléchargée, à droite des blocs.</p><div id="imgLogi" style="overflow:auto;max-height:52vh;border:1px solid #e2e8f0;border-radius:10px"></div></div>'
    +'<div id="zA" style="display:none"><pre id="pA">'+esc(T.ino)+'</pre><button class="btn" id="cA">📋 Copier le code</button></div>'
    +'<div id="zP" style="display:none"><ol style="line-height:1.5">'
      +'<li><b>mBlock 5</b> → Appareils → Ajouter → <b>mBot</b>. Connecter en USB, mode <b>Téléverser</b>.</li>'
@@ -1344,8 +1436,8 @@ function traduire(prog){
      +'<li><b>Pour aller plus loin (experts)</b> : copie le code ⌨ dans l\'IDE Arduino (bibliothèque Makeblock installée, carte « Arduino Uno »), puis téléverse-le.</li></ol></div>'
    +'<h3 style="margin:10px 0 4px">À savoir avant de tester</h3><ul class="aide" style="font-size:14px">'+T.alertes.map(a=>'<li>'+ALERTES[a].replace('1 case = … s, 1 quart de tour = … s','1 case = '+REG.sCase+' s, ¼ de tour = '+REG.sQuart+' s')+'</li>').join('')+'</ul>'
    +'<p style="text-align:right"><button class="btn" onclick="fermerModale()">Fermer</button></p>');
-  const onglet=x=>{ ['B','A','P'].forEach(y=>{ $('#z'+y).style.display=y===x?'':'none'; $('#t'+y).classList.toggle('on',y===x); }); };
-  $('#tB').onclick=()=>onglet('B'); $('#tA').onclick=()=>onglet('A'); $('#tP').onclick=()=>onglet('P');
+  const onglet=x=>{ ['B','A','P','L'].forEach(y=>{ $('#z'+y).style.display=y===x?'':'none'; $('#t'+y).classList.toggle('on',y===x); }); };
+  $('#tB').onclick=()=>onglet('B'); $('#tL').onclick=()=>{ onglet('L'); if(!$('#imgLogi').firstChild){ try{ const cl=lgImage(prog,''); cl.style.width=(cl.width/2.6)+'px'; cl.style.maxWidth='none'; cl.style.display='block'; $('#imgLogi').appendChild(cl); }catch(e){ $('#imgLogi').textContent='Logigramme indisponible pour ce programme.'; } } }; $('#tA').onclick=()=>onglet('A'); $('#tP').onclick=()=>onglet('P');
   const copier=(id,btn)=>{ try{ navigator.clipboard.writeText($(id).textContent).then(()=>{ btn.textContent='✅ Copié'; },()=>{ btn.textContent='Copie refusée : sélectionne le texte'; }); }catch(e){ btn.textContent='Sélectionne le texte et fais Ctrl+C'; } };
   $('#cB').onclick=e=>copier('#pB',e.target); $('#cA').onclick=e=>copier('#pA',e.target);
   const titreImg='Programme mBlock 5 — '+(J.def?(J.def.custom?'Mon circuit':(J.idx+1)+'. '+J.def.titre):'mBot Mission')+(joueur.prenom?' — '+joueur.prenom+(joueur.classe?' ('+joueur.classe+')':''):'');

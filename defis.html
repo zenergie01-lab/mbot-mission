@@ -26,7 +26,9 @@ main{max-width:1150px;margin:0 auto;padding:16px}
 .etoiles{color:#f59e0b;font-size:18px;letter-spacing:2px}
 .tag{font-size:12px;font-weight:800;border-radius:99px;padding:3px 10px;background:#e0e7ff;color:#3730a3}
 .tag.bonus{background:#fef3c7;color:#92400e}
-.defi .corps{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:14px 16px}
+.defi .corps{display:grid;grid-template-columns:1fr 1.15fr 1fr;gap:16px;padding:14px 16px}
+.lgz svg{width:100%;height:auto;max-height:560px}
+.page .lgz svg{max-height:96mm}
 .defi .corps h4{margin:0 0 6px}
 .critere{background:#f0fdf4;border:1.5px solid #86efac;border-radius:12px;padding:8px 12px;font-weight:700;margin:8px 0}
 .astuce{background:#fffbeb;border:1.5px solid #fcd34d;border-radius:12px;padding:8px 12px;font-size:14.5px;margin:8px 0}
@@ -54,6 +56,7 @@ main{max-width:1150px;margin:0 auto;padding:16px}
 table{border-collapse:collapse;width:100%}
 td,th{border:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:top;font-size:14.5px}
 th{background:#f1f5f9}
+@media (max-width:1050px){.defi .corps{grid-template-columns:1fr 1fr}}
 @media (max-width:860px){.defi .corps,.roles{grid-template-columns:1fr}}
 /* ===== Impression ===== */
 #impression{display:none}
@@ -81,9 +84,12 @@ th{background:#f1f5f9}
 .page table td,.page table th{font-size:9.5pt;padding:3px 5px;border-color:#94a3b8}
 .page .plan{width:100%;display:block}
 .p-small{font-size:9pt;color:#334155}
-.page.long .plan{max-height:84mm;width:auto;margin:0 auto}
-.page.long .p-grid2{grid-template-columns:1.35fr 1fr}
-.page.long .b{font-size:8.4pt;padding:2px 6px;gap:3px}
+.page .planR svg{max-height:62mm;width:auto;max-width:100%;display:block;margin:0 auto}
+.page.long .r1{grid-template-columns:0.85fr 1.15fr;align-items:start}
+.page.long .planR svg{max-height:50mm}
+.page .lgz svg{width:100%;height:auto;display:block;margin:0 auto}
+.page .lgl svg{max-height:66mm}
+.page.long .b{font-size:8.2pt;padding:2px 6px;gap:3px}
 .page.long .num{width:14px;height:14px;font-size:7.5pt}
 .page.long .ligne{gap:4px}
 .page.long .v{padding:0 6px;min-width:22px}
@@ -111,6 +117,77 @@ th{background:#f1f5f9}
 </main>
 <div id="impression"></div>
 <script>
+/* ===== Logigramme (organigramme de programmation) — moteur commun SVG / canvas =====
+   Programme = liste de nœuds :
+   {a:'texte'} action · {loop:4, body:[...]} répéter N fois · {forever:[...]} répéter indéfiniment
+   {if:'question ?', then:[...], else:[...]} test · {sw:[[question,[...]],...], else:[...]} aiguillage
+   Option vide:true → formes sans texte (logigramme à compléter). */
+const LG={W:190,H:34,DW:200,DH:58,GAP:16,SP:22,PAD:26};
+const LGC={act:'#dbeafe',actS:'#1d4ed8',test:'#fef3c7',testS:'#b45309',term:'#dcfce7',termS:'#15803d',line:'#334155',oui:'#15803d',non:'#b91c1c',boucle:'#7c3aed'};
+function lgWrap(t,max){const w=String(t).split(' ');const L=[];let c='';for(const m of w){if((c+' '+m).trim().length>max&&c){L.push(c);c=m}else c=(c+' '+m).trim()}if(c)L.push(c);return L}
+function lgSeqM(seq){let l=LG.W/2,r=LG.W/2,h=0;seq.forEach((n,i)=>{const m=lgM(n);l=Math.max(l,m.l);r=Math.max(r,m.r);h+=m.h+(i?LG.SP:0)});return {l,r,h}}
+function lgM(n){
+  if(n.a!==undefined)return {l:LG.W/2,r:LG.W/2,h:LG.H};
+  if(n.loop||n.forever){const b=lgSeqM(n.loop?n.body:n.forever);return {l:Math.max(b.l,LG.DW/2)+LG.PAD+14,r:Math.max(b.r,LG.DW/2)+10,h:b.h+(n.loop?LG.SP+LG.DH:LG.SP)}}
+  if(n.sw){let h=0,r=LG.DW/2;n.sw.forEach(([c,a])=>{const m=lgSeqM(a);r=Math.max(r,LG.DW/2+30+m.l+m.r+14);h+=Math.max(LG.DH,m.h)+LG.SP});const e=lgSeqM(n.else||[]);h+=e.h+LG.SP;return {l:Math.max(LG.DW/2,e.l),r,h}}
+  if(n.if){const t=lgSeqM(n.then),e=lgSeqM(n.else||[]),ae=n.else&&n.else.length;const rx=Math.max(LG.DW/2+30,t.r+LG.GAP+(ae?e.l:0));return {l:Math.max(t.l,LG.DW/2),r:rx+(ae?e.r:10),h:LG.DH+LG.SP+Math.max(t.h,ae?e.h:0)+LG.SP,rx}}
+  return {l:0,r:0,h:0}
+}
+function lgBuild(prog,opt={}){const O=[],V=!!opt.vide;
+  const act=(x,y,t)=>{O.push({k:'r',x:x-LG.W/2,y,w:LG.W,h:LG.H});if(!V)O.push({k:'t',x,y:y+LG.H/2,t,max:30,size:11.5,weight:600})};
+  const dia=(x,y,t)=>{O.push({k:'d',x,y});if(!V)O.push({k:'t',x,y:y+LG.DH/2,t,max:24,size:11,weight:600})};
+  const lab=(x,y,t,fill,anchor='start')=>O.push({k:'l',x,y,t,fill,anchor});
+  const ar=(x1,y1,x2,y2)=>O.push({k:'p',pts:[[x1,y1],[x2,y2]],arrow:true});
+  const pa=(pts,arrow=true)=>O.push({k:'p',pts,arrow});
+  const seq=(s,x,y)=>{s.forEach((n,i)=>{if(i){ar(x,y,x,y+LG.SP);y+=LG.SP}y=node(n,x,y)});return y};
+  const node=(n,x,y)=>{
+    if(n.a!==undefined){act(x,y,n.a);return y+LG.H}
+    if(n.loop){const yb=seq(n.body,x,y);const yy=yb+LG.SP;ar(x,yb,x,yy);dia(x,yy,`Répété ${n.loop} fois ?`);const xl=x-Math.max(lgSeqM(n.body).l,LG.DW/2)-LG.PAD;
+      pa([[x-LG.DW/2,yy+LG.DH/2],[xl,yy+LG.DH/2],[xl,y-8],[x,y-8],[x,y]]);lab(x-LG.DW/2-4,yy+LG.DH/2-5,'Non',LGC.non,'end');lab(x+6,yy+LG.DH+13,'Oui',LGC.oui);return yy+LG.DH}
+    if(n.forever){const yb=seq(n.forever,x,y);const xl=x-Math.max(lgSeqM(n.forever).l,LG.DW/2)-LG.PAD;const y2=yb+LG.SP;
+      pa([[x,yb],[x,y2],[xl,y2],[xl,y-8],[x,y-8],[x,y]]);lab(xl+4,y2-5,'recommencer sans fin',LGC.boucle);return y2}
+    if(n.sw){let yy=y;const xa=x+LG.DW/2+30+LG.W/2,xr=xa+LG.W/2+12,js=[];
+      n.sw.forEach(([c,a])=>{dia(x,yy,c);ar(x+LG.DW/2,yy+LG.DH/2,xa-LG.W/2,yy+LG.DH/2);lab(x+LG.DW/2+3,yy+LG.DH/2-5,'Oui',LGC.oui);
+        const ye=seq(a,xa,yy+LG.DH/2-LG.H/2);js.push(ye-LG.H/2);const ny=yy+Math.max(LG.DH,ye-yy)+LG.SP;ar(x,yy+LG.DH,x,ny);lab(x+6,yy+LG.DH+13,'Non',LGC.non);yy=ny});
+      const ye=seq(n.else||[],x,yy);const yj=ye+LG.SP;js.forEach(jy=>pa([[xa+LG.W/2,jy],[xr,jy]],false));
+      pa([[xr,js[0]],[xr,yj],[x,yj]],false);pa([[x,ye],[x,yj]],false);O.push({k:'c',x,y:yj});return yj}
+    if(n.if){const m=lgM(n);dia(x,y,n.if);const yb=y+LG.DH+LG.SP;ar(x,y+LG.DH,x,yb);lab(x+6,y+LG.DH+13,'Oui',LGC.oui);const yt=seq(n.then,x,yb);
+      const xr=x+m.rx;let ye;lab(x+LG.DW/2+4,y+LG.DH/2-5,'Non',LGC.non);
+      if(n.else&&n.else.length){pa([[x+LG.DW/2,y+LG.DH/2],[xr,y+LG.DH/2],[xr,yb]]);ye=seq(n.else,xr,yb)}else{pa([[x+LG.DW/2,y+LG.DH/2],[xr,y+LG.DH/2]],false);ye=y+LG.DH/2}
+      const yj=Math.max(yt,ye)+LG.SP;pa([[x,yt],[x,yj]],false);pa([[xr,ye],[xr,yj],[x,yj]],false);O.push({k:'c',x,y:yj});return yj}
+    return y};
+  const m=lgSeqM(prog);const x=m.l+20;let y=opt.titre?34:10;
+  if(opt.titre)O.push({k:'t',x:10,y:20,t:opt.titre,max:400,size:14,weight:800,left:true});
+  O.push({k:'e',x,y,t:'Début'});y+=28;ar(x,y,x,y+LG.SP);y+=LG.SP;y=seq(prog,x,y);
+  if(!(prog.length&&prog[prog.length-1].forever)){ar(x,y,x,y+LG.SP);y+=LG.SP;O.push({k:'e',x,y,t:'Fin'});y+=28}
+  return {ops:O,W:Math.max(x+m.r+20,opt.titre?opt.titre.length*7.6+20:0),H:y+10}}
+function lgEsc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function logigrammeSVG(prog,opt={}){const {ops,W,H}=lgBuild(prog,opt);let s='';
+  const txt=o=>{const L=o.left?[o.t]:lgWrap(o.t,o.max);const lh=o.size*1.2;return L.map((l,i)=>`<text x="${o.x}" y="${o.y+(o.left?0:(i-(L.length-1)/2)*lh+o.size*0.35)}" font-size="${o.size}" font-weight="${o.weight}" text-anchor="${o.left?'start':'middle'}" fill="${o.fill||'#0f172a'}">${lgEsc(l)}</text>`).join('')};
+  ops.forEach(o=>{
+    if(o.k==='r')s+=`<rect x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}" rx="3" fill="${LGC.act}" stroke="${LGC.actS}" stroke-width="1.4"/>`;
+    else if(o.k==='d'){const w=LG.DW/2,h=LG.DH/2;s+=`<polygon points="${o.x},${o.y} ${o.x+w},${o.y+h} ${o.x},${o.y+LG.DH} ${o.x-w},${o.y+h}" fill="${LGC.test}" stroke="${LGC.testS}" stroke-width="1.4"/>`}
+    else if(o.k==='e')s+=`<rect x="${o.x-55}" y="${o.y}" width="110" height="28" rx="14" fill="${LGC.term}" stroke="${LGC.termS}" stroke-width="1.4"/><text x="${o.x}" y="${o.y+18}" font-size="12" font-weight="800" text-anchor="middle" fill="#0f172a">${o.t}</text>`;
+    else if(o.k==='t')s+=txt(o);
+    else if(o.k==='l')s+=`<text x="${o.x}" y="${o.y}" font-size="11" font-weight="700" text-anchor="${o.anchor}" fill="${o.fill}">${lgEsc(o.t)}</text>`;
+    else if(o.k==='p')s+=`<path d="M${o.pts.map(p=>p.join(',')).join(' L')}" fill="none" stroke="${LGC.line}" stroke-width="1.6"${o.arrow?' marker-end="url(#lgfl)"':''}/>`;
+    else if(o.k==='c')s+=`<circle cx="${o.x}" cy="${o.y}" r="3" fill="${LGC.line}"/>`});
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="max-width:${Math.round(W*(opt.zoom||1))}px" font-family="Arial,sans-serif"><defs><marker id="lgfl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${LGC.line}"/></marker></defs>${s}</svg>`}
+function logigrammeCanvas(prog,opt={}){const k=opt.k||2,{ops,W,H}=lgBuild(prog,opt);const cv=document.createElement('canvas');cv.width=Math.ceil(W*k);cv.height=Math.ceil(H*k);const c=cv.getContext('2d');c.scale(k,k);
+  c.fillStyle='#fff';c.fillRect(0,0,W,H);c.lineJoin='round';
+  const fs=(f,s,w)=>{c.fillStyle=f;c.fill();c.strokeStyle=s;c.lineWidth=w;c.stroke()};
+  const font=(size,w)=>c.font=`${w} ${size}px Arial,"Segoe UI",sans-serif`;
+  const fl=(x1,y1,x2,y2)=>{const a=Math.atan2(y2-y1,x2-x1);c.beginPath();c.moveTo(x2,y2);c.lineTo(x2-8*Math.cos(a-0.4),y2-8*Math.sin(a-0.4));c.lineTo(x2-8*Math.cos(a+0.4),y2-8*Math.sin(a+0.4));c.closePath();c.fillStyle=LGC.line;c.fill()};
+  ops.forEach(o=>{
+    if(o.k==='r'){c.beginPath();c.rect(o.x,o.y,o.w,o.h);fs(LGC.act,LGC.actS,1.4)}
+    else if(o.k==='d'){const w=LG.DW/2,h=LG.DH/2;c.beginPath();c.moveTo(o.x,o.y);c.lineTo(o.x+w,o.y+h);c.lineTo(o.x,o.y+LG.DH);c.lineTo(o.x-w,o.y+h);c.closePath();fs(LGC.test,LGC.testS,1.4)}
+    else if(o.k==='e'){c.beginPath();if(c.roundRect)c.roundRect(o.x-55,o.y,110,28,14);else c.rect(o.x-55,o.y,110,28);fs(LGC.term,LGC.termS,1.4);font(12,'bold');c.fillStyle='#0f172a';c.textAlign='center';c.fillText(o.t,o.x,o.y+18)}
+    else if(o.k==='t'){font(o.size,'bold');c.fillStyle=o.fill||'#0f172a';c.textAlign=o.left?'left':'center';const L=o.left?[o.t]:lgWrap(o.t,o.max),lh=o.size*1.2;L.forEach((l,i)=>c.fillText(l,o.x,o.y+(o.left?0:(i-(L.length-1)/2)*lh+o.size*0.35)))}
+    else if(o.k==='l'){font(11,'bold');c.fillStyle=o.fill;c.textAlign=o.anchor==='end'?'right':'left';c.fillText(o.t,o.x,o.y)}
+    else if(o.k==='p'){c.beginPath();o.pts.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));c.strokeStyle=LGC.line;c.lineWidth=1.6;c.stroke();if(o.arrow){const a=o.pts[o.pts.length-2],b=o.pts[o.pts.length-1];fl(a[0],a[1],b[0],b[1])}}
+    else if(o.k==='c'){c.beginPath();c.arc(o.x,o.y,3,0,7);c.fillStyle=LGC.line;c.fill()}});
+  return cv}
+
 const $=s=>document.querySelector(s);
 let NIV=4;try{NIV=+localStorage.getItem('defisNiv')||4}catch(e){}
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -124,7 +201,7 @@ function rendreProg(bl){let n=0;return '<div class="prog">'+blocHTML(bl).map(o=>
 /* ----- les défis ----- */
 const DEB=['ev','Lorsque le mBot(mcore) démarre'];
 const DEFIS=[
- {id:'d1',num:'1',titre:'La ligne droite de 50 cm',et:1,
+ {id:'d1',lg4:[{a:'Avancer à 50 % pendant 2 s'}],lg3:[{a:'t_ligne ← 50 ÷ v'},{a:'Avancer à 50 % pendant t_ligne'}],num:'1',titre:'La ligne droite de 50 cm',et:1,
   mission:'Le robot part du 0 de la graduation et s\'arrête sur la marque 50 cm.',
   critere:'Réussi si le robot s\'arrête entre 45 et 55 cm (écart ≤ 5 cm). Validé : 2 essais réussis sur 3.',
   b4:[DEB,['act','avancer à {v:50} % de puissance pendant {r:2} secondes']],
@@ -132,7 +209,7 @@ const DEFIS=[
   astuce:'Essai 1 avec 2 secondes. Le robot va trop loin ? Diminue la durée. Pas assez loin ? Augmente-la. Change une seule valeur à la fois.',
   calc:'<b>Étalonnage (3e)</b> : en 1 s à 50 %, le robot parcourt d = ____ cm. Sa vitesse v = d ÷ t = ____ cm/s. Durée pour 50 cm : t = 50 ÷ v = ____ s → valeur de t_ligne.',
   regs:[['Durée « avancer » (s)','2']],mesure:'Point d\'arrivée lu sur la graduation (cm)',plan:'droite'},
- {id:'d1p',num:'1+',titre:'La ligne droite lumineuse',et:2,variante:true,
+ {id:'d1p',lg4:[{a:'LED rouge'},{a:'Attendre 1 s'},{a:'LED verte'},{a:'Avancer à 50 % pendant 2 s'},{a:'LED rouge'}],lg3:[{a:'t_ligne ← valeur du défi 1'},{a:'LED rouge'},{a:'Attendre 1 s'},{a:'LED verte'},{a:'Avancer à 50 % pendant t_ligne'},{a:'LED rouge'}],num:'1+',titre:'La ligne droite lumineuse',et:2,variante:true,
   mission:'Même ligne droite de 50 cm. LED rouge au départ, verte pendant qu\'il avance, rouge fixe à l\'arrivée.',
   critere:'Réussi si l\'arrêt est entre 45 et 55 cm ET si les 3 couleurs s\'allument au bon moment. Validé : 2 essais sur 3.',
   b4:[DEB,['mon','LED {v:tout} affiche la couleur {v:rouge}'],['ctl','attendre {v:1} secondes'],['mon','LED {v:tout} affiche la couleur {v:vert}'],['act','avancer à {v:50} % de puissance pendant {r:2} secondes'],['mon','LED {v:tout} affiche la couleur {v:rouge}']],
@@ -140,7 +217,7 @@ const DEFIS=[
   astuce:'Reprends la durée trouvée au défi 1 : seule la lumière change. Le juge regarde les couleurs, le juge adjoint la graduation.',
   calc:'<b>3e</b> : réutilise la valeur de t_ligne calculée au défi 1. Pourquoi la LED ne change-t-elle pas la distance parcourue ?',
   regs:[['Durée « avancer » (s)','reprise du défi 1']],mesure:'Point d\'arrivée (cm) + couleurs vues (R / V / R)',plan:'droite'},
- {id:'d2',num:'2',titre:'Le carré de 30 cm',et:3,
+ {id:'d2',lg4:[{loop:4,body:[{a:'Avancer à 50 % pendant 1,2 s'},{a:'Tourner à droite pendant 0,6 s'}]}],lg3:[{a:'t_cote ← 30 ÷ v'},{a:'t_quart ← valeur réglée'},{loop:4,body:[{a:'Avancer pendant t_cote'},{a:'Tourner à droite pendant t_quart'}]}],num:'2',titre:'Le carré de 30 cm',et:3,
   mission:'Le robot dessine un carré de 30 cm de côté et revient à son point de départ.',
   critere:'Réussi si le robot revient à moins de 5 cm de sa croix de départ. Validé : 2 essais sur 3.',
   b4:[DEB,['ctl','répéter {v:4} fois'],['act','avancer à {v:50} % de puissance pendant {r:1.2} secondes',1],['act','tourner à droite à {v:50} % de puissance pendant {r:0.6} secondes',1],['fin','fin du répéter']],
@@ -148,7 +225,7 @@ const DEFIS=[
   astuce:'Règle d\'abord le virage SEUL : répéter 4 fois [tourner à droite]. Le robot doit faire un tour complet et regarder à nouveau devant lui. Ensuite seulement, règle les côtés. Un petit « attendre 0.3 s » après chaque bloc évite les glissades.',
   calc:'<b>3e</b> : t_cote = 30 ÷ v (v trouvée au défi 1) = ____ s. Erreur de 5° par virage → combien de degrés d\'erreur après 4 virages ? ____',
   regs:[['Durée d\'un côté (s)','1.2'],['Durée du quart de tour (s)','0.6']],mesure:'Distance entre la croix de départ et le point d\'arrivée (cm)',plan:'carre'},
- {id:'d3',num:'3',titre:'La patrouille anti-obstacle',et:4,bonus:true,
+ {id:'d3',lg4:[{forever:[{if:'Distance < 15 cm ?',then:[{a:'LED rouge + bip'},{a:'Reculer pendant 0,5 s'},{a:'Tourner à droite 0,6 s'}],else:[{a:'LED verte'},{a:'Avancer à 40 %'}]}]}],lg3:[{forever:[{if:'Distance < 15 cm ?',then:[{a:'LED rouge + bip'},{a:'Reculer pendant 0,5 s'},{if:'Hasard = 1 ?',then:[{a:'Tourner à droite 0,6 s'}],else:[{a:'Tourner à gauche 0,6 s'}]}],else:[{a:'LED verte'},{a:'Avancer à 40 %'}]}]}],num:'3',titre:'La patrouille anti-obstacle',et:4,bonus:true,
   mission:'Le robot explore la zone pour toujours. Devant un obstacle à moins de 15 cm : LED rouge, bip, il recule, tourne, puis repart en LED verte.',
   critere:'Réussi si le robot patrouille 1 minute sans toucher d\'obstacle (3 obstacles posés dans la zone). Validé : 2 essais sur 3.',
   b4:[DEB,['ctl','répéter indéfiniment ≈'],['ctl','si {c:distance mesurée par le capteur à ultrasons {v:port3} &lt; {r:15}} alors ≈',1],['mon','LED {v:tout} affiche la couleur {v:rouge}',2],['mon','jouer la note {v:C4} pendant {v:0.25} temps ≈',2],['act','reculer à {v:50} % de puissance pendant {r:0.5} secondes',2],['act','tourner à droite à {v:50} % de puissance pendant {r:0.6} secondes',2],['sinon','sinon',1],['mon','LED {v:tout} affiche la couleur {v:vert}',2],['act','avancer à {r:40} % de puissance ≈',2],['fin','fin du si',1],['fin','fin du répéter']],
@@ -156,7 +233,7 @@ const DEFIS=[
   astuce:'Avant tout, teste le capteur : mode En direct, affiche la distance et approche ta main. Si le robot touche quand même : augmente le seuil (15 → 20 cm) ou baisse la vitesse.',
   calc:'<b>3e</b> : le hasard (gauche ou droite) évite que le robot reste coincé dans un coin. À 40 %, combien de cm parcourt-il pendant que le capteur réagit ? Le seuil de 15 cm suffit-il ?',
   regs:[['Seuil de distance (cm)','15'],['Durée du recul (s)','0.5'],['Puissance en patrouille (%)','40']],mesure:'Nombre de chocs en 1 minute / obstacles évités',plan:'zone'},
- {id:'d4',num:'4',titre:'Le suiveur de ligne noire',et:5,bonus:true,
+ {id:'d4',lg4:[{forever:[{sw:[['Suiveur = 0 ? (2 yeux sur le noir)',[{a:'Avancer à 35 %'}]],['Suiveur = 1 ? (œil gauche sur le noir)',[{a:'Tourner à gauche à 35 %'}]],['Suiveur = 2 ? (œil droit sur le noir)',[{a:'Tourner à droite à 35 %'}]]],else:[{a:'Reculer à 30 % (ligne perdue)'}]}]}],lg3:null,num:'4',titre:'Le suiveur de ligne noire',et:5,bonus:true,
   mission:'Le robot suit une piste en ruban noir sur fond clair, d\'un bout à l\'autre, sans la perdre.',
   critere:'Réussi si le robot va du départ à l\'arrivée de la piste sans la perdre plus de 2 secondes. Validé : 2 essais sur 3.',
   b4:[DEB,['ctl','répéter indéfiniment ≈'],['ctl','si {c:état du suiveur de ligne {v:port2} = {v:0}} alors ≈',1],['act','avancer à {r:35} % de puissance ≈',2],['sinon','sinon',1],['ctl','si {c:état du suiveur de ligne {v:port2} = {v:1}} alors ≈',2],['act','tourner à gauche à {r:35} % de puissance ≈',3],['sinon','sinon',2],['ctl','si {c:état du suiveur de ligne {v:port2} = {v:2}} alors ≈',3],['act','tourner à droite à {r:35} % de puissance ≈',4],['sinon','sinon',3],['act','reculer à {r:30} % de puissance ≈',4],['fin','fin des si',1],['fin','fin du répéter']],
@@ -191,12 +268,15 @@ function plan(def,face){const W=100,H=60,s=6.2,ox=34,oy=14,X=c=>ox+c*s,Y=c=>oy+c
 
 /* ----- écran ----- */
 function blocsDe(d){return NIV===3&&d.b3?d.b3:d.b4}
+function lgDe(d){return NIV===3&&d.lg3?d.lg3:d.lg4}
+const VOIR={};
 function rendre(){
   $('#liste').innerHTML=DEFIS.map(d=>`<article class="defi" id="${d.id}">
     <div class="tete"><h3>Défi ${d.num} — ${d.titre}</h3><span class="etoiles">${'★'.repeat(d.et)}</span>${d.bonus?'<span class="tag bonus">Bonus en autonomie</span>':d.variante?'<span class="tag">Variante</span>':'<span class="tag">En classe</span>'}</div>
     <div class="corps">
       <div><h4>Mission</h4><p style="margin:0">${d.mission}</p><div class="critere">🎯 ${d.critere}</div><div class="astuce">🔧 <b>Astuce du technicien :</b> ${d.astuce}</div>${NIV===3?`<div class="calc">${d.calc}</div>`:''}</div>
       <div><h4>Blocs à recopier dans mBlock 5 (${NIV}e)</h4>${rendreProg(blocsDe(d))}<p class="leg">Numéros = ordre des blocs à poser. Valeurs en pointillés = à régler.${NIV===3&&!d.b3?' Pas de version 3e spécifique : même programme, questions en plus.':''}</p></div>
+      <div><h4>Logigramme ${NIV===3?'(à compléter sur la fiche en 3e)':''}</h4><div class="lgz" id="lg_${d.id}">${logigrammeSVG(lgDe(d),{vide:NIV===3&&!VOIR[d.id]})}</div>${NIV===3?`<button class="btn" style="margin-top:6px" onclick="VOIR['${d.id}']=!VOIR['${d.id}'];rendre()">${VOIR[d.id]?'🙈 Cacher la correction':'👁 Voir le logigramme complet'}</button>`:''}<p class="leg">Ovale = début / fin · rectangle = action · losange = question (Oui / Non).</p></div>
     </div>
     <div class="actions"><button class="btn p" onclick="imprimer('${d.id}')">🖨 Imprimer la fiche (recto-verso)</button></div>
   </article>`).join('');
@@ -213,17 +293,30 @@ function ficheHTML(d){
   const long=blocsDe(d).length>8;
   const recto=`<div class="page${long?' long':''}">${teteHTML(d,'recto')}${rolesHTML()}
     <div class="p-mission"><b>Mission :</b> ${d.mission}<br><b>🎯 Critère :</b> ${d.critere}</div>
-    <div class="p-box"><h4>① Je dessine le parcours prévu (départ = robot bleu)</h4>${plan(d,'recto')}</div>
-    <div class="p-grid2" style="margin-top:5px">
+    ${long?`<div class="p-grid2 r1" style="margin-top:4px">
+      <div><div class="p-box"><h4>① Je dessine le parcours prévu</h4><div class="planR">${plan(d,'recto')}</div></div>
+        <div class="p-box" style="margin-top:4px"><h4>④ Mes réglages, essai après essai</h4>${regTable(d)}</div>
+      </div>
+      <div><div class="p-box"><h4>② Les blocs à entrer dans mBlock 5</h4>${rendreProg(blocsDe(d))}<div class="p-small" style="margin-top:3px">Valeurs en pointillés = à régler · ≈ libellé proche</div></div>
+        <div class="p-box" style="margin-top:4px"><div class="p-small">🔧 ${d.astuce}</div>${NIV===3?`<div class="p-small" style="margin-top:4px;border-top:1px dashed #94a3b8;padding-top:3px">${d.calc}</div>`:''}</div></div>
+    </div>
+    <div class="p-box" style="margin-top:4px"><h4>${NIV===3?'③ Je complète le logigramme de mon programme':'③ Le logigramme de mon programme'} <span class="p-small" style="font-weight:400">— ovale = début / fin · rectangle = action · losange = question (Oui / Non)</span></h4><div class="lgz lgl">${logigrammeSVG(lgDe(d),{vide:NIV===3,zoom:1.15})}</div></div>`
+    :`<div class="p-box"><h4>① Je dessine le parcours prévu (départ = robot bleu)</h4><div class="planR">${plan(d,'recto')}</div></div>
+    <div class="p-grid2" style="margin-top:4px">
       <div class="p-box"><h4>② Les blocs à entrer dans mBlock 5</h4>${rendreProg(blocsDe(d))}<div class="p-small" style="margin-top:3px">Valeurs en pointillés = à régler · ≈ libellé proche</div></div>
-      <div class="p-box"><h4>③ Mes réglages, essai après essai</h4>${regTable(d)}<div class="p-small" style="margin-top:4px">🔧 ${d.astuce}</div>${NIV===3?`<div class="p-small" style="margin-top:4px;border-top:1px dashed #94a3b8;padding-top:3px">${d.calc}</div>`:''}</div>
-    </div></div>`;
+      <div class="p-box"><h4>${NIV===3?'③ Je complète le logigramme de mon programme':'③ Le logigramme de mon programme'}</h4><div class="lgz">${logigrammeSVG(lgDe(d),{vide:NIV===3,zoom:1.1})}</div><div class="p-small">Ovale = début / fin · rectangle = action · losange = question (Oui / Non)</div></div>
+    </div>`}
+    ${long?'':`    <div class="p-grid2" style="margin-top:4px">
+      <div class="p-box"><h4>④ Mes réglages, essai après essai</h4>${regTable(d)}</div>
+      <div class="p-box"><div class="p-small">🔧 ${d.astuce}</div>${NIV===3?`<div class="p-small" style="margin-top:4px;border-top:1px dashed #94a3b8;padding-top:3px">${d.calc}</div>`:''}</div>
+    </div>`}
+    </div>`;
   const verso=`<div class="page">${teteHTML(d,'verso')}
-    <div class="p-box"><h4>④ Le juge trace le trajet RÉEL (une couleur par essai : essai 1 = bleu, 2 = vert, 3 = rouge)</h4>${plan(d,'verso')}</div>
-    <div class="p-box" style="margin-top:5px"><h4>⑤ Les essais</h4><table><tr><th style="width:9%">Essai</th><th style="width:25%">${d.mesure}</th><th style="width:12%">Écart (cm)</th><th style="width:12%">Réussi ?</th><th>Ce que l'équipe modifie avant l'essai suivant</th></tr>${[1,2,3,4,5].map(i=>`<tr style="height:9mm"><td>${i}</td><td></td><td></td><td>□ oui □ non</td><td></td></tr>`).join('')}</table></div>
+    <div class="p-box"><h4>⑤ Le juge trace le trajet RÉEL (une couleur par essai : essai 1 = bleu, 2 = vert, 3 = rouge)</h4>${plan(d,'verso')}</div>
+    <div class="p-box" style="margin-top:5px"><h4>⑥ Les essais</h4><table><tr><th style="width:9%">Essai</th><th style="width:25%">${d.mesure}</th><th style="width:12%">Écart (cm)</th><th style="width:12%">Réussi ?</th><th>Ce que l'équipe modifie avant l'essai suivant</th></tr>${[1,2,3,4,5].map(i=>`<tr style="height:9mm"><td>${i}</td><td></td><td></td><td>□ oui □ non</td><td></td></tr>`).join('')}</table></div>
     <div class="p-grid2" style="margin-top:5px">
-      <div class="p-box"><h4>⑥ Ce qu'on observe → ce qu'on corrige</h4><div class="p-small">Trop loin / pas assez → durée d'avancer · Tourne trop / pas assez → durée du virage · Dérive d'un côté → piles, roue, sol · Oublie une action → comparer avec les blocs numérotés · Touche l'obstacle → seuil plus grand ou vitesse plus lente</div></div>
-      <div class="p-box"><h4>⑦ Validation</h4><div style="font-size:10.5pt">□ VALIDÉ : 2 essais réussis sur 3 &nbsp; □ À reprendre</div><div class="p-small" style="margin-top:6px">Signature du juge : ____________ &nbsp; Visa du professeur : ____________</div><div class="p-small" style="margin-top:6px">Ce que nous avons appris (1 phrase) : ______________________________________________</div></div>
+      <div class="p-box"><h4>⑦ Ce qu'on observe → ce qu'on corrige</h4><div class="p-small">Trop loin / pas assez → durée d'avancer · Tourne trop / pas assez → durée du virage · Dérive d'un côté → piles, roue, sol · Oublie une action → comparer avec les blocs numérotés · Touche l'obstacle → seuil plus grand ou vitesse plus lente</div></div>
+      <div class="p-box"><h4>⑧ Validation</h4><div style="font-size:10.5pt">□ VALIDÉ : 2 essais réussis sur 3 &nbsp; □ À reprendre</div><div class="p-small" style="margin-top:6px">Signature du juge : ____________ &nbsp; Visa du professeur : ____________</div><div class="p-small" style="margin-top:6px">Ce que nous avons appris (1 phrase) : ______________________________________________</div></div>
     </div></div>`;
   return recto+verso}
 function profHTML(){return `<h2>👩‍🏫 Fiche professeur — séance « Défis vrai robot »</h2>
